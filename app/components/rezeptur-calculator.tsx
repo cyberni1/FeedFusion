@@ -128,9 +128,6 @@ export default function RezepturCalculator() {
     const moisture = ingredients.reduce((sum, ing) => sum + (ing.moisture * ing.percentage) / 100, 0)
     const energy = ingredients.reduce((sum, ing) => sum + (ing.energy * ing.percentage) / 100, 0)
 
-    // Berechne Trockensubstanz (100% - Feuchte)
-    const dryMatter = 100 - moisture
-
     return {
       protein: { min: 18, max: 32, current: protein },
       fat: { min: 8, max: 18, current: fat },
@@ -269,12 +266,107 @@ export default function RezepturCalculator() {
     setCalculationError("")
   }
 
-  const exportRecipeAsPDF = () => {
-    alert("PDF-Export wird vorbereitet...")
+  const exportRecipeAsPDF = async () => {
+    try {
+      // Dynamischer Import für jsPDF
+      const jsPDF = (await import("jspdf")).default
+      const autoTable = (await import("jspdf-autotable")).default
+
+      const doc = new jsPDF()
+
+      // Header
+      doc.setFontSize(20)
+      doc.text("FeedFusion - Rezepturanalyse", 20, 20)
+
+      doc.setFontSize(16)
+      doc.text(recipeName, 20, 35)
+
+      doc.setFontSize(12)
+      doc.text(
+        `Tierart: ${animalType === "dog" ? "Hund" : animalType === "cat" ? "Katze" : animalType === "horse" ? "Pferd" : "Vogel"}`,
+        20,
+        45,
+      )
+      doc.text(`Lebensstadium: ${lifeStage === "puppy" ? "Welpe" : lifeStage === "adult" ? "Adult" : "Senior"}`, 20, 55)
+      doc.text(`Erstellt am: ${new Date().toLocaleDateString("de-DE")}`, 20, 65)
+
+      // Rohstoffzusammensetzung
+      doc.setFontSize(14)
+      doc.text("Rohstoffzusammensetzung:", 20, 85)
+
+      const ingredientData = ingredients.map((ing) => [
+        ing.name,
+        `${ing.percentage.toFixed(2)}%`,
+        `${ing.protein.toFixed(1)}%`,
+        `${ing.fat.toFixed(1)}%`,
+        `${ing.fiber.toFixed(1)}%`,
+        `${ing.ash.toFixed(1)}%`,
+        `${ing.moisture.toFixed(1)}%`,
+        `${ing.price.toFixed(2)} €/kg`,
+      ])
+
+      autoTable(doc, {
+        head: [["Rohstoff", "Anteil", "Protein", "Fett", "Faser", "Asche", "Feuchte", "Preis"]],
+        body: ingredientData,
+        startY: 95,
+        styles: { fontSize: 10 },
+        headStyles: { fillColor: [41, 128, 185] },
+      })
+
+      // Nährwerte
+      const finalY = (doc as any).lastAutoTable.finalY + 20
+      doc.setFontSize(14)
+      doc.text("Berechnete Nährwerte:", 20, finalY)
+
+      const nutritionData = [
+        [
+          "Rohprotein",
+          `${nutrition.protein.current.toFixed(1)}%`,
+          `${nutrition.protein.min}-${nutrition.protein.max}%`,
+        ],
+        ["Rohfett", `${nutrition.fat.current.toFixed(1)}%`, `${nutrition.fat.min}-${nutrition.fat.max}%`],
+        ["Rohfaser", `${nutrition.fiber.current.toFixed(1)}%`, `${nutrition.fiber.min}-${nutrition.fiber.max}%`],
+        ["Rohasche", `${nutrition.ash.current.toFixed(1)}%`, `${nutrition.ash.min}-${nutrition.ash.max}%`],
+        [
+          "Feuchte",
+          `${nutrition.moisture.current.toFixed(1)}%`,
+          `${nutrition.moisture.min}-${nutrition.moisture.max}%`,
+        ],
+        [
+          "Energie",
+          `${nutrition.energy.current.toFixed(0)} kcal/kg`,
+          `${nutrition.energy.min}-${nutrition.energy.max} kcal/kg`,
+        ],
+      ]
+
+      autoTable(doc, {
+        head: [["Nährstoff", "Ist-Wert", "Zielbereich (Nur bei Alleinfuttermittel)"]],
+        body: nutritionData,
+        startY: finalY + 10,
+        styles: { fontSize: 10 },
+        headStyles: { fillColor: [46, 125, 50] },
+      })
+
+      // Kosten
+      const costY = (doc as any).lastAutoTable.finalY + 20
+      doc.setFontSize(12)
+      doc.text(`Gesamtkosten: ${totalCost.toFixed(3)} €/kg`, 20, costY)
+      doc.text(`Gesamtanteil: ${totalPercentage.toFixed(2)}%`, 20, costY + 10)
+
+      // Footer
+      doc.setFontSize(8)
+      doc.text("Erstellt mit FeedFusion - Professionelle Futtermittelkalkulation", 20, 280)
+
+      // Download
+      doc.save(`${recipeName.replace(/[^a-z0-9]/gi, "_")}_${new Date().toISOString().split("T")[0]}.pdf`)
+    } catch (error) {
+      console.error("PDF Export Fehler:", error)
+      alert("PDF-Export fehlgeschlagen. Bitte versuchen Sie es erneut.")
+    }
   }
 
   const printRecipe = () => {
-    alert("Druckfunktion wird vorbereitet...")
+    window.print()
   }
 
   return (
@@ -482,6 +574,7 @@ export default function RezepturCalculator() {
               <Card>
                 <CardHeader>
                   <CardTitle>Nährwerte</CardTitle>
+                  <p className="text-xs text-muted-foreground">Zielwerte gelten nur für Alleinfuttermittel</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {Object.entries(nutrition).map(([key, value]) => (
@@ -509,11 +602,11 @@ export default function RezepturCalculator() {
                       <div className="flex justify-between text-xs text-muted-foreground">
                         <span>
                           Min: {value.min}
-                          {key === "energy" ? " kcal" : "%"}
+                          {key === "energy" ? " kcal" : "%"} (Alleinfutter)
                         </span>
                         <span>
                           Max: {value.max}
-                          {key === "energy" ? " kcal" : "%"}
+                          {key === "energy" ? " kcal" : "%"} (Alleinfutter)
                         </span>
                       </div>
                     </div>
