@@ -45,13 +45,20 @@ export default function FuttermittelTool() {
       <div className="container mx-auto p-6">
         {/* Header */}
         <div className="mb-8">
-          <div className="flex items-center gap-4 mb-4">
-            <img src="/images/feedfusion-logo.png" alt="FeedFusion Logo" className="h-32 w-auto" />
+          <div className="flex items-center gap-8 mb-4">
+            <img
+              src="/images/feedfusion-logo.png"
+              alt="FeedFusion Logo"
+              className="w-auto"
+              style={{ height: "108px" }}
+            />
+            <div className="flex-1">
+              <h1 className="text-3xl font-bold text-gray-900 mb-2">Futtermittel-Rezeptur & Deklarations-Tool</h1>
+              <p className="text-lg text-gray-600">
+                Automatisierte Rezepturberechnung und rechtskonforme Deklaration gemäß EU-Verordnung (EG) Nr. 767/2009
+              </p>
+            </div>
           </div>
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">Futtermittel-Rezeptur & Deklarations-Tool</h1>
-          <p className="text-lg text-gray-600">
-            Automatisierte Rezepturberechnung und rechtskonforme Deklaration gemäß EU-Verordnung (EG) Nr. 767/2009
-          </p>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
