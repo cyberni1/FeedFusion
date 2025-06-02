@@ -42,7 +42,7 @@ export default function FuttermittelTool() {
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center gap-4 mb-4">
-            <img src="/images/feedfusion-logo.png" alt="FeedFusion Logo" className="h-16 w-auto" />
+            <img src="/images/feedfusion-logo.png" alt="FeedFusion Logo" className="h-32 w-auto" />
           </div>
           <h1 className="text-4xl font-bold text-gray-900 mb-2">Futtermittel-Rezeptur & Deklarations-Tool</h1>
           <p className="text-lg text-gray-600">
@@ -205,8 +205,8 @@ export default function FuttermittelTool() {
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Euro className="h-4 w-4" />
-                      <span>Produktionskosten-Kalkulation</span>
+                      <Database className="h-4 w-4" />
+                      <span>Neon Datenbank-Integration</span>
                     </div>
                     <Badge variant="default">Beta</Badge>
                   </div>

@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ["latin"] })
 export const metadata: Metadata = {
   title: "FeedFusion | Futtermittel-Rezeptur & Deklaration",
   description: "Automatisierte Rezepturberechnung und rechtskonforme Deklaration von Futtermitteln gemäß EU-Verordnung",
-    generator: 'v0.dev'
+  generator: "v0.dev",
 }
 
 export default function RootLayout({

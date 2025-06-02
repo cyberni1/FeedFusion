@@ -13,6 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Upload, CheckCircle, Search, Plus, Edit, Trash2, Eye, Save } from "lucide-react"
 
+// Füge den Datenbank-Status-Badge hinzu
+import DbStatusBadge from "./db-status-badge"
+
 interface Ingredient {
   id: string
   name: string
@@ -207,10 +210,13 @@ export default function StammdatenManager() {
           <h2 className="text-3xl font-bold">Stammdatenverwaltung</h2>
           <p className="text-muted-foreground">Rohstoffe anlegen und verwalten</p>
         </div>
-        <Button className="flex items-center gap-2" onClick={() => setShowForm(true)}>
-          <Plus className="h-4 w-4" />
-          Rohstoff anlegen
-        </Button>
+        <div className="flex items-center gap-4">
+          <DbStatusBadge />
+          <Button className="flex items-center gap-2" onClick={() => setShowForm(true)}>
+            <Plus className="h-4 w-4" />
+            Rohstoff anlegen
+          </Button>
+        </div>
       </div>
 
       <Tabs defaultValue="create" className="space-y-6">
