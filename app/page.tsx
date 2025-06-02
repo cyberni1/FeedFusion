@@ -181,35 +181,54 @@ export default function FuttermittelTool() {
                       <Database className="h-4 w-4" />
                       <span>Neon PostgreSQL Integration</span>
                     </div>
-                    <Badge variant="default">Aktiv</Badge>
+                    <Badge variant="default" className="bg-green-600">
+                      Aktiv
+                    </Badge>
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Upload className="h-4 w-4" />
                       <span>PDF-Upload & Analyse</span>
                     </div>
-                    <Badge variant="default">Aktiv</Badge>
+                    <Badge variant="default" className="bg-green-600">
+                      Aktiv
+                    </Badge>
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Calculator className="h-4 w-4" />
                       <span>Rezepturberechnung</span>
                     </div>
-                    <Badge variant="default">Aktiv</Badge>
+                    <Badge variant="default" className="bg-green-600">
+                      Aktiv
+                    </Badge>
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <FileText className="h-4 w-4" />
                       <span>Automatische Deklaration</span>
                     </div>
-                    <Badge variant="default">Aktiv</Badge>
+                    <Badge variant="default" className="bg-green-600">
+                      Aktiv
+                    </Badge>
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Github className="h-4 w-4" />
                       <span>Git-Integration</span>
                     </div>
-                    <Badge variant="default">Aktiv</Badge>
+                    <Badge variant="default" className="bg-green-600">
+                      Aktiv
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="h-4 w-4" />
+                      <span>Automatische Optimierung</span>
+                    </div>
+                    <Badge variant="default" className="bg-green-600">
+                      Aktiv
+                    </Badge>
                   </div>
                 </CardContent>
               </Card>
@@ -243,13 +262,6 @@ export default function FuttermittelTool() {
                     </div>
                     <Badge variant="secondary">Geplant</Badge>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className="h-4 w-4" />
-                      <span>KI-basierte Optimierung</span>
-                    </div>
-                    <Badge variant="secondary">Geplant</Badge>
-                  </div>
                 </CardContent>
               </Card>
             </div>
@@ -261,7 +273,7 @@ export default function FuttermittelTool() {
                 <CardDescription>Häufig verwendete Aktionen</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div className="grid grid-cols-3 md:grid-cols-6 gap-4">
                   <Button
                     variant="outline"
                     className="h-20 flex flex-col gap-2"
