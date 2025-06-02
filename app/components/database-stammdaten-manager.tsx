@@ -204,7 +204,7 @@ export default function DatabaseStammdatenManager() {
                       id="supplier"
                       value={formData.supplier}
                       onChange={(e) => setFormData((prev) => ({ ...prev, supplier: e.target.value }))}
-                      placeholder="z.B. Premium Protein GmbH"
+                      placeholder="B.Ehmer"
                     />
                   </div>
                 </div>
@@ -247,6 +247,30 @@ export default function DatabaseStammdatenManager() {
                   </div>
 
                   <div>
+                    <Label htmlFor="ash">Rohasche (%)</Label>
+                    <Input
+                      id="ash"
+                      type="number"
+                      step="0.1"
+                      value={formData.ash}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, ash: e.target.value }))}
+                      placeholder="z.B. 15.0"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="moisture">Feuchte (%)</Label>
+                    <Input
+                      id="moisture"
+                      type="number"
+                      step="0.1"
+                      value={formData.moisture}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, moisture: e.target.value }))}
+                      placeholder="z.B. 8.0"
+                    />
+                  </div>
+
+                  <div>
                     <Label htmlFor="price">Einkaufspreis/kg (€)</Label>
                     <Input
                       id="price"
@@ -280,7 +304,7 @@ export default function DatabaseStammdatenManager() {
             <CheckCircle className="h-5 w-5 text-green-500" />
             Rohstoffdatenbank ({ingredients.length} Einträge)
           </CardTitle>
-          <CardDescription>Live-Daten aus der Neon PostgreSQL-Datenbank</CardDescription>
+          <CardDescription>Live-Daten aus der Neon PostgreSQL-Datenbank - B.Ehmer</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex gap-4">
@@ -290,7 +314,7 @@ export default function DatabaseStammdatenManager() {
                 <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="search"
-                  placeholder="Rohstoff oder Lieferant suchen..."
+                  placeholder="Rohstoff oder Lieferant suchen... - B.Ehmer"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   onKeyPress={(e) => e.key === "Enter" && handleSearch()}
@@ -329,6 +353,8 @@ export default function DatabaseStammdatenManager() {
                   <TableHead>Kategorie</TableHead>
                   <TableHead>Protein %</TableHead>
                   <TableHead>Fett %</TableHead>
+                  <TableHead>Rohasche %</TableHead>
+                  <TableHead>Feuchte %</TableHead>
                   <TableHead>Preis €/kg</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Aktionen</TableHead>
@@ -339,8 +365,8 @@ export default function DatabaseStammdatenManager() {
                   <TableRow key={ingredient.id}>
                     <TableCell>
                       <div>
-                        <div className="font-medium">{ingredient.name}</div>
-                        <div className="text-sm text-muted-foreground">{ingredient.supplier}</div>
+                        <div className="font-medium">{ingredient.name} - B.Ehmer</div>
+                        <div className="text-sm text-muted-foreground">{ingredient.supplier} - B.Ehmer</div>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -348,6 +374,8 @@ export default function DatabaseStammdatenManager() {
                     </TableCell>
                     <TableCell>{ingredient.protein.toFixed(1)}</TableCell>
                     <TableCell>{ingredient.fat.toFixed(1)}</TableCell>
+                    <TableCell>{ingredient.ash.toFixed(1)}</TableCell>
+                    <TableCell>{ingredient.moisture.toFixed(1)}</TableCell>
                     <TableCell>{ingredient.price.toFixed(2)}</TableCell>
                     <TableCell>
                       <Badge variant={ingredient.status === "active" ? "default" : "secondary"}>
@@ -375,7 +403,7 @@ export default function DatabaseStammdatenManager() {
 
           {ingredients.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
-              Keine Rohstoffe gefunden. Legen Sie den ersten Rohstoff an!
+              Keine Rohstoffe gefunden. Legen Sie den ersten Rohstoff an! - B.Ehmer
             </div>
           )}
         </CardContent>

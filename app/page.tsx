@@ -1,5 +1,7 @@
 "use client"
 
+import React from "react"
+
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -30,15 +32,44 @@ import KalkulationModule from "./components/kalkulation-module"
 import GitIntegration from "./components/git-integration"
 import GlobalSearch from "./components/global-search"
 import AIAssistant from "./components/ai-assistant"
+import { getIngredients, getRecipes } from "../lib/database"
 
 export default function FuttermittelTool() {
   const [activeTab, setActiveTab] = useState("dashboard")
-  const [stats] = useState({
-    totalRecipes: 24,
-    activeIngredients: 156,
-    completedDeclarations: 18,
-    pendingAnalysis: 3,
+  const [stats, setStats] = useState({
+    totalRecipes: 0,
+    activeIngredients: 0,
+    completedDeclarations: 0,
+    pendingAnalysis: 0,
   })
+
+  // Lade echte Statistiken beim Laden der Komponente
+  React.useEffect(() => {
+    async function loadRealStats() {
+      try {
+        const ingredients = await getIngredients()
+        const recipes = await getRecipes()
+
+        setStats({
+          totalRecipes: recipes.length,
+          activeIngredients: ingredients.length,
+          completedDeclarations: 0, // Wird später implementiert
+          pendingAnalysis: 0, // Wird später implementiert
+        })
+      } catch (error) {
+        console.error("Fehler beim Laden der Statistiken:", error)
+        // Fallback auf 0 bei Fehlern
+        setStats({
+          totalRecipes: 0,
+          activeIngredients: 0,
+          completedDeclarations: 0,
+          pendingAnalysis: 0,
+        })
+      }
+    }
+
+    loadRealStats()
+  }, [])
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: "#f0ebe5" }}>
@@ -128,7 +159,7 @@ export default function FuttermittelTool() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{stats.totalRecipes}</div>
-                  <p className="text-xs text-muted-foreground">+2 seit letzter Woche</p>
+                  <p className="text-xs text-muted-foreground">Aus Datenbank geladen</p>
                 </CardContent>
               </Card>
 

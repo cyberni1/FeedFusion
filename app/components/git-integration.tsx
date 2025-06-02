@@ -61,7 +61,7 @@ export default function GitIntegration() {
     {
       id: "a1b2c3d",
       message: "Neue Rezeptur: Katzenfutter Indoor hinzugefügt",
-      author: "Dr. Fischer",
+      author: "B.Ehmer",
       date: "2024-01-16 14:32",
       files: 2,
       additions: 124,
@@ -70,7 +70,7 @@ export default function GitIntegration() {
     {
       id: "e4f5g6h",
       message: "Rohstoff Lachsöl aktualisiert",
-      author: "Dr. Müller",
+      author: "B.Ehmer",
       date: "2024-01-15 09:45",
       files: 1,
       additions: 8,
@@ -79,7 +79,7 @@ export default function GitIntegration() {
     {
       id: "i7j8k9l",
       message: "Rezeptur Senior Hundefutter optimiert",
-      author: "Dr. Schmidt",
+      author: "B.Ehmer",
       date: "2024-01-14 16:20",
       files: 3,
       additions: 45,
@@ -88,7 +88,7 @@ export default function GitIntegration() {
     {
       id: "m1n2o3p",
       message: "Initiale Datenbank mit Grundrezepturen",
-      author: "Dr. Weber",
+      author: "B.Ehmer",
       date: "2024-01-10 11:15",
       files: 12,
       additions: 1240,
@@ -102,7 +102,7 @@ export default function GitIntegration() {
       isActive: true,
       lastCommit: "a1b2c3d",
       lastCommitDate: "2024-01-16 14:32",
-      author: "Dr. Fischer",
+      author: "B.Ehmer",
       status: "synced",
     },
     {
@@ -110,7 +110,7 @@ export default function GitIntegration() {
       isActive: false,
       lastCommit: "q4r5s6t",
       lastCommitDate: "2024-01-16 10:15",
-      author: "Dr. Weber",
+      author: "B.Ehmer",
       status: "ahead",
     },
     {
@@ -118,7 +118,7 @@ export default function GitIntegration() {
       isActive: false,
       lastCommit: "u7v8w9x",
       lastCommitDate: "2024-01-15 15:40",
-      author: "Dr. Müller",
+      author: "B.Ehmer",
       status: "behind",
     },
   ])
@@ -292,7 +292,7 @@ export default function GitIntegration() {
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4" />
                     <span>Autor:</span>
-                    <span>Dr. Fischer</span>
+                    <span>B.Ehmer</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Clock className="h-4 w-4" />
@@ -527,7 +527,7 @@ export default function GitIntegration() {
                     <Badge variant="secondary">Offen</Badge>
                   </div>
                   <div className="text-xs text-muted-foreground mt-2">
-                    Erstellt am 16.01.2024 von Dr. Weber • 2 Commits • 3 geänderte Dateien
+                    Erstellt am 16.01.2024 von B.Ehmer • 2 Commits • 3 geänderte Dateien
                   </div>
                 </div>
 
@@ -541,7 +541,7 @@ export default function GitIntegration() {
                     <Badge variant="default">Zusammengeführt</Badge>
                   </div>
                   <div className="text-xs text-muted-foreground mt-2">
-                    Zusammengeführt am 15.01.2024 von Dr. Müller • 5 Commits • 8 geänderte Dateien
+                    Zusammengeführt am 15.01.2024 von B.Ehmer • 5 Commits • 8 geänderte Dateien
                   </div>
                 </div>
               </div>

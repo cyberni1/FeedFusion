@@ -72,7 +72,7 @@ export default function StammdatenManager() {
       ash: 15.0,
       moisture: 8.0,
       price: 2.45,
-      supplier: "Premium Protein GmbH",
+      supplier: "B.Ehmer",
       status: "active",
       lastUpdated: "2024-01-15",
     },
@@ -87,7 +87,7 @@ export default function StammdatenManager() {
       ash: 1.5,
       moisture: 12.0,
       price: 0.85,
-      supplier: "Getreide AG",
+      supplier: "B.Ehmer",
       status: "active",
       lastUpdated: "2024-01-14",
     },
@@ -102,7 +102,7 @@ export default function StammdatenManager() {
       ash: 95.0,
       moisture: 5.0,
       price: 45.5,
-      supplier: "VitaSupply Ltd",
+      supplier: "B.Ehmer",
       status: "active",
       lastUpdated: "2024-01-16",
     },
@@ -478,6 +478,8 @@ export default function StammdatenManager() {
                       <TableHead>Fett %</TableHead>
                       <TableHead>Preis €/kg</TableHead>
                       <TableHead>Status</TableHead>
+                      <TableHead>Rohasche %</TableHead>
+                      <TableHead>Feuchte %</TableHead>
                       <TableHead>Aktionen</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -513,6 +515,8 @@ export default function StammdatenManager() {
                                 : "Inaktiv"}
                           </Badge>
                         </TableCell>
+                        <TableCell>{ingredient.ash.toFixed(1)}</TableCell>
+                        <TableCell>{ingredient.moisture.toFixed(1)}</TableCell>
                         <TableCell>
                           <div className="flex gap-2">
                             <Button variant="ghost" size="sm">
@@ -598,15 +602,15 @@ export default function StammdatenManager() {
                 <div className="space-y-3 text-sm">
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-green-500" />
-                    <span>Vitamin E Premix hinzugefügt</span>
+                    <span>Vitamin E Premix hinzugefügt von B.Ehmer</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-green-500" />
-                    <span>Hühnerfleischmehl aktualisiert</span>
+                    <span>Hühnerfleischmehl aktualisiert von B.Ehmer</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-green-500" />
-                    <span>Reis Daten validiert</span>
+                    <span>Reis Daten validiert von B.Ehmer</span>
                   </div>
                 </div>
               </CardContent>

@@ -77,7 +77,7 @@ export default function GlobalSearch() {
       cost: 2.89,
       ingredients: 7,
       compliance: "compliant",
-      author: "Dr. Schmidt",
+      author: "B.Ehmer",
     },
     {
       id: "2",
@@ -92,7 +92,7 @@ export default function GlobalSearch() {
       cost: 2.45,
       ingredients: 8,
       compliance: "compliant",
-      author: "Dr. Müller",
+      author: "B.Ehmer",
     },
     {
       id: "3",
@@ -107,7 +107,7 @@ export default function GlobalSearch() {
       cost: 3.25,
       ingredients: 9,
       compliance: "warning",
-      author: "Dr. Weber",
+      author: "B.Ehmer",
     },
     {
       id: "4",
@@ -122,7 +122,7 @@ export default function GlobalSearch() {
       cost: 3.15,
       ingredients: 6,
       compliance: "compliant",
-      author: "Dr. Fischer",
+      author: "B.Ehmer",
     },
   ])
 

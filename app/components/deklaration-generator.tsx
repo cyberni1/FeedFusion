@@ -38,6 +38,7 @@ interface Declaration {
   productionDate: string
   expiryDate: string
   netWeight: string
+  author: string
 }
 
 export default function DeklarationGenerator() {
@@ -97,6 +98,7 @@ export default function DeklarationGenerator() {
     productionDate: "15.01.2024",
     expiryDate: "15.01.2026",
     netWeight: "12 kg",
+    author: "B.Ehmer",
   })
 
   const [complianceChecks] = useState([

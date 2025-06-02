@@ -79,6 +79,7 @@ interface NutritionalTarget {
   fat: { min: number; max: number; current: number }
   fiber: { min: number; max: number; current: number }
   ash: { min: number; max: number; current: number }
+  moisture: { min: number; max: number; current: number }
   energy: { min: number; max: number; current: number }
 }
 
@@ -124,13 +125,18 @@ export default function RezepturCalculator() {
     const fat = ingredients.reduce((sum, ing) => sum + (ing.fat * ing.percentage) / 100, 0)
     const fiber = ingredients.reduce((sum, ing) => sum + (ing.fiber * ing.percentage) / 100, 0)
     const ash = ingredients.reduce((sum, ing) => sum + (ing.ash * ing.percentage) / 100, 0)
+    const moisture = ingredients.reduce((sum, ing) => sum + (ing.moisture * ing.percentage) / 100, 0)
     const energy = ingredients.reduce((sum, ing) => sum + (ing.energy * ing.percentage) / 100, 0)
+
+    // Berechne Trockensubstanz (100% - Feuchte)
+    const dryMatter = 100 - moisture
 
     return {
       protein: { min: 18, max: 32, current: protein },
       fat: { min: 8, max: 18, current: fat },
       fiber: { min: 2, max: 5, current: fiber },
       ash: { min: 5, max: 10, current: ash },
+      moisture: { min: 8, max: 12, current: moisture },
       energy: { min: 3500, max: 4200, current: energy },
     }
   }
@@ -202,10 +208,30 @@ export default function RezepturCalculator() {
       return
     }
 
+    // Validiere Nährwerte
+    const warnings = []
+    if (!isNutritionInRange(nutrition.protein)) {
+      warnings.push(
+        `Protein: ${nutrition.protein.current.toFixed(1)}% (Ziel: ${nutrition.protein.min}-${nutrition.protein.max}%)`,
+      )
+    }
+    if (!isNutritionInRange(nutrition.fat)) {
+      warnings.push(`Fett: ${nutrition.fat.current.toFixed(1)}% (Ziel: ${nutrition.fat.min}-${nutrition.fat.max}%)`)
+    }
+    if (!isNutritionInRange(nutrition.ash)) {
+      warnings.push(`Rohasche: ${nutrition.ash.current.toFixed(1)}% (Ziel: ${nutrition.ash.min}-${nutrition.ash.max}%)`)
+    }
+    if (!isNutritionInRange(nutrition.moisture)) {
+      warnings.push(
+        `Feuchte: ${nutrition.moisture.current.toFixed(1)}% (Ziel: ${nutrition.moisture.min}-${nutrition.moisture.max}%)`,
+      )
+    }
+
     setCalculationResult({
       totalCost,
       nutrition,
-      isValid: true,
+      warnings,
+      isValid: warnings.length === 0,
     })
     setCalculationError("")
   }
@@ -414,13 +440,36 @@ export default function RezepturCalculator() {
                     )}
 
                     {calculationResult && (
-                      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                        <div className="flex items-center gap-2 text-green-800 mb-3">
-                          <CheckCircle className="h-5 w-5" />
-                          <span className="font-medium">Berechnung erfolgreich</span>
+                      <div
+                        className={`border rounded-lg p-4 ${calculationResult.isValid ? "bg-green-50 border-green-200" : "bg-yellow-50 border-yellow-200"}`}
+                      >
+                        <div className="flex items-center gap-2 mb-3">
+                          {calculationResult.isValid ? (
+                            <>
+                              <CheckCircle className="h-5 w-5 text-green-600" />
+                              <span className="font-medium text-green-800">Berechnung erfolgreich</span>
+                            </>
+                          ) : (
+                            <>
+                              <AlertTriangle className="h-5 w-5 text-yellow-600" />
+                              <span className="font-medium text-yellow-800">Warnungen vorhanden</span>
+                            </>
+                          )}
                         </div>
-                        <div className="text-sm">
+                        <div className="text-sm space-y-1">
                           <p>Gesamtkosten: {calculationResult.totalCost.toFixed(3)} €/kg</p>
+                          {calculationResult.warnings && calculationResult.warnings.length > 0 && (
+                            <div className="mt-2">
+                              <p className="font-medium">Nährwert-Warnungen:</p>
+                              <ul className="list-disc list-inside">
+                                {calculationResult.warnings.map((warning: string, index: number) => (
+                                  <li key={index} className="text-yellow-700">
+                                    {warning}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -440,14 +489,16 @@ export default function RezepturCalculator() {
                       <div className="flex justify-between items-center">
                         <Label>
                           {key === "protein"
-                            ? "Protein"
+                            ? "Rohprotein"
                             : key === "fat"
-                              ? "Fett"
+                              ? "Rohfett"
                               : key === "fiber"
-                                ? "Faser"
+                                ? "Rohfaser"
                                 : key === "ash"
-                                  ? "Asche"
-                                  : "Energie"}
+                                  ? "Rohasche"
+                                  : key === "moisture"
+                                    ? "Feuchte"
+                                    : "Energie"}
                         </Label>
                         <Badge variant={isNutritionInRange(value) ? "default" : "destructive"}>
                           {value.current.toFixed(1)}
@@ -455,8 +506,35 @@ export default function RezepturCalculator() {
                         </Badge>
                       </div>
                       <Progress value={((value.current - value.min) / (value.max - value.min)) * 100} className="h-2" />
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>
+                          Min: {value.min}
+                          {key === "energy" ? " kcal" : "%"}
+                        </span>
+                        <span>
+                          Max: {value.max}
+                          {key === "energy" ? " kcal" : "%"}
+                        </span>
+                      </div>
                     </div>
                   ))}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Trockensubstanz-Analyse</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex justify-between">
+                    <span>Feuchte:</span>
+                    <span>{nutrition.moisture.current.toFixed(1)}%</span>
+                  </div>
+                  <div className="flex justify-between font-medium">
+                    <span>Trockensubstanz:</span>
+                    <span>{(100 - nutrition.moisture.current).toFixed(1)}%</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">Alle Nährwerte bezogen auf Originalsubstanz</div>
                 </CardContent>
               </Card>
             </div>
