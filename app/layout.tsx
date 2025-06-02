@@ -21,14 +21,24 @@ export default function RootLayout({
       <body className={inter.className}>
         <div className="flex flex-col min-h-screen">
           <main className="flex-grow">{children}</main>
-          <footer className="bg-[#0a2540] text-white py-6">
+          <footer className="text-gray-800 py-6" style={{ backgroundColor: "#CECECE" }}>
             <div className="container mx-auto px-6">
               <div className="flex flex-col md:flex-row items-center justify-center md:justify-between">
                 <div className="flex items-center gap-3 mb-4 md:mb-0">
                   <img src="/images/feedfusion-logo.png" alt="FeedFusion Logo" className="h-10 w-auto" />
                 </div>
-                <div className="text-center md:text-right">
-                  <p className="text-sm">FeedFusion™ Ein Software von Ehmer Consulting</p>
+                <div className="flex flex-col items-center md:items-end gap-4">
+                  <div className="flex items-center gap-6">
+                    <a href="/help" className="text-sm hover:text-gray-600 transition-colors underline">
+                      Hilfe
+                    </a>
+                    <div className="text-center md:text-right">
+                      <p className="text-sm">FeedFusion™ Ein Software von Ehmer Consulting</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-center mt-2">
+                    <img src="/images/ssl-secure-badge.png" alt="SSL Secure Connection" className="h-12 w-auto" />
+                  </div>
                 </div>
               </div>
             </div>

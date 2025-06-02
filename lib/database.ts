@@ -1,11 +1,12 @@
 import { neon } from "@neondatabase/serverless"
 
 // Check if DATABASE_URL is available
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL environment variable is not set. Please check your Neon integration.")
-}
+const isDatabaseAvailable = !!process.env.DATABASE_URL
 
-const sql = neon(process.env.DATABASE_URL)
+let sql: any = null
+if (isDatabaseAvailable) {
+  sql = neon(process.env.DATABASE_URL)
+}
 
 export interface Ingredient {
   id: number
@@ -98,12 +99,9 @@ const DEMO_INGREDIENTS: Ingredient[] = [
   },
 ]
 
-// Check if we're in a database-enabled environment
-const isDatabaseAvailable = !!process.env.DATABASE_URL
-
 // Ingredient functions
 export async function getIngredients(): Promise<Ingredient[]> {
-  if (!isDatabaseAvailable) {
+  if (!isDatabaseAvailable || !sql) {
     console.warn("Database not available, using demo data")
     return DEMO_INGREDIENTS
   }
@@ -124,6 +122,11 @@ export async function getIngredients(): Promise<Ingredient[]> {
 export async function createIngredient(
   ingredient: Omit<Ingredient, "id" | "created_at" | "updated_at">,
 ): Promise<Ingredient> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, cannot create ingredient")
+    throw new Error("Database not available")
+  }
+
   try {
     const result = await sql`
       INSERT INTO ingredients (
@@ -144,6 +147,11 @@ export async function createIngredient(
 }
 
 export async function updateIngredient(id: number, updates: Partial<Ingredient>): Promise<Ingredient> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, cannot update ingredient")
+    throw new Error("Database not available")
+  }
+
   try {
     const result = await sql`
       UPDATE ingredients 
@@ -172,6 +180,11 @@ export async function updateIngredient(id: number, updates: Partial<Ingredient>)
 }
 
 export async function deleteIngredient(id: number): Promise<void> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, cannot delete ingredient")
+    throw new Error("Database not available")
+  }
+
   try {
     await sql`DELETE FROM ingredients WHERE id = ${id}`
   } catch (error) {
@@ -182,6 +195,11 @@ export async function deleteIngredient(id: number): Promise<void> {
 
 // Recipe functions
 export async function getRecipes(): Promise<Recipe[]> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, returning empty recipe list")
+    return []
+  }
+
   try {
     const result = await sql`
       SELECT * FROM recipes 
@@ -195,6 +213,11 @@ export async function getRecipes(): Promise<Recipe[]> {
 }
 
 export async function createRecipe(recipe: Omit<Recipe, "id" | "created_at" | "updated_at">): Promise<Recipe> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, cannot create recipe")
+    throw new Error("Database not available")
+  }
+
   try {
     const result = await sql`
       INSERT INTO recipes (name, animal_type, life_stage, status, version)
@@ -211,6 +234,27 @@ export async function createRecipe(recipe: Omit<Recipe, "id" | "created_at" | "u
 export async function getRecipeWithIngredients(
   recipeId: number,
 ): Promise<Recipe & { ingredients: RecipeIngredient[] }> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, using demo recipe with ingredients")
+    return {
+      id: 0,
+      name: "Demo Recipe",
+      animal_type: "Dog",
+      life_stage: "Adult",
+      status: "active",
+      version: "1.0",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      ingredients: DEMO_INGREDIENTS.map((i) => ({
+        id: 0,
+        recipe_id: 0,
+        ingredient_id: i.id,
+        percentage: 10,
+        ingredient: i,
+      })),
+    }
+  }
+
   try {
     const recipeResult = await sql`
       SELECT * FROM recipes WHERE id = ${recipeId}
@@ -267,6 +311,11 @@ export async function addIngredientToRecipe(
   ingredientId: number,
   percentage: number,
 ): Promise<RecipeIngredient> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, cannot add ingredient to recipe")
+    throw new Error("Database not available")
+  }
+
   try {
     const result = await sql`
       INSERT INTO recipe_ingredients (recipe_id, ingredient_id, percentage)
@@ -283,6 +332,11 @@ export async function addIngredientToRecipe(
 }
 
 export async function removeIngredientFromRecipe(recipeId: number, ingredientId: number): Promise<void> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, cannot remove ingredient from recipe")
+    throw new Error("Database not available")
+  }
+
   try {
     await sql`
       DELETE FROM recipe_ingredients 
@@ -298,6 +352,11 @@ export async function removeIngredientFromRecipe(recipeId: number, ingredientId:
 export async function createDeclaration(
   declaration: Omit<Declaration, "id" | "created_at" | "updated_at">,
 ): Promise<Declaration> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, cannot create declaration")
+    throw new Error("Database not available")
+  }
+
   try {
     const result = await sql`
       INSERT INTO declarations (
@@ -319,6 +378,11 @@ export async function createDeclaration(
 }
 
 export async function getDeclarations(): Promise<Declaration[]> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, returning empty declaration list")
+    return []
+  }
+
   try {
     const result = await sql`
       SELECT d.*, r.name as recipe_name 
@@ -335,6 +399,11 @@ export async function getDeclarations(): Promise<Declaration[]> {
 
 // Search functions
 export async function searchIngredients(searchTerm: string, category?: string): Promise<Ingredient[]> {
+  if (!isDatabaseAvailable || !sql) {
+    console.warn("Database not available, using demo data for search")
+    return DEMO_INGREDIENTS
+  }
+
   try {
     let query = sql`
       SELECT * FROM ingredients 
