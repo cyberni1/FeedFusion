@@ -25,7 +25,7 @@ export default function RootLayout({
             <div className="container mx-auto px-6">
               <div className="flex flex-col md:flex-row items-center justify-center md:justify-between">
                 <div className="flex items-center gap-3 mb-4 md:mb-0">
-                  <img src="/images/feedfusion-logo.png" alt="FeedFusion Logo" className="h-10 w-auto" />
+                  <img src="/images/feedfusion-logo.png" alt="FeedFusion Logo" className="h-[60px] w-auto" />
                 </div>
                 <div className="flex flex-col items-center md:items-end gap-4">
                   <div className="flex items-center gap-6">
