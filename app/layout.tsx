@@ -29,7 +29,10 @@ export default function RootLayout({
                 </div>
                 <div className="flex flex-col items-center md:items-end gap-4">
                   <div className="flex items-center gap-6">
-                    <a href="/help" className="text-sm hover:text-gray-600 transition-colors underline">
+                    <a
+                      href="/help"
+                      className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
+                    >
                       Hilfe
                     </a>
                     <div className="text-center md:text-right">
