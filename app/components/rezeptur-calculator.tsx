@@ -468,6 +468,14 @@ export default function RezepturCalculator() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {/* Spaltenüberschriften hinzufügen */}
+                  <div className="grid grid-cols-12 gap-4 items-center border-b pb-2 font-medium text-sm text-muted-foreground">
+                    <div className="col-span-5">Rohstoff</div>
+                    <div className="col-span-3">Anteil (%)</div>
+                    <div className="col-span-3">Kosten (€/kg)</div>
+                    <div className="col-span-1"></div>
+                  </div>
+
                   {ingredients.map((ingredient) => (
                     <div key={ingredient.id} className="grid grid-cols-12 gap-4 items-center border rounded-lg p-3">
                       <div className="col-span-5">
