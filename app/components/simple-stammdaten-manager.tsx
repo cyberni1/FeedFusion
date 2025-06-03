@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, Plus, Edit, Trash2, Eye, Save, AlertTriangle } from "lucide-react"
+// Importiere zusätzliche Icons
+import { Search, Plus, Edit, Trash2, Eye, Save, AlertTriangle, Upload, FileText } from "lucide-react"
 
 interface Ingredient {
   id: number
@@ -79,6 +80,11 @@ export default function SimpleStammdatenManager() {
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("all")
   const [showForm, setShowForm] = useState(false)
+  // Füge neue State-Variablen hinzu
+  const [showUploadForm, setShowUploadForm] = useState(false)
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null)
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [analyzeProgress, setAnalyzeProgress] = useState(0)
   const [formData, setFormData] = useState({
     name: "",
     type: "Einzelfuttermittel",
@@ -92,6 +98,45 @@ export default function SimpleStammdatenManager() {
     price: "",
     supplier: "",
   })
+
+  // Füge die handleFileUpload Funktion hinzu
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploadedFile(file)
+    setIsAnalyzing(true)
+    setAnalyzeProgress(0)
+
+    // Simuliere Analyse-Prozess
+    const interval = setInterval(() => {
+      setAnalyzeProgress((prev) => {
+        if (prev >= 100) {
+          clearInterval(interval)
+          setIsAnalyzing(false)
+
+          // Fülle Formular mit "extrahierten" Daten
+          setFormData({
+            name: "Lachsmehl Premium",
+            type: "Einzelfuttermittel",
+            category: "Proteinquelle",
+            protein: "68.5",
+            fat: "12.8",
+            fiber: "1.0",
+            ash: "14.2",
+            moisture: "7.0",
+            energy: "4100",
+            price: "3.85",
+            supplier: "Nordic Fish Products",
+          })
+          setShowForm(true)
+          setShowUploadForm(false)
+          return 100
+        }
+        return prev + 5
+      })
+    }, 150)
+  }
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -162,10 +207,16 @@ export default function SimpleStammdatenManager() {
           <h2 className="text-3xl font-bold">Stammdatenverwaltung</h2>
           <p className="text-muted-foreground">Rohstoffe verwalten (lokale Demo-Version)</p>
         </div>
-        <Button onClick={() => setShowForm(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Rohstoff anlegen
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => setShowForm(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Rohstoff anlegen
+          </Button>
+          <Button variant="outline" onClick={() => setShowUploadForm(true)}>
+            <Upload className="h-4 w-4 mr-2" />
+            PDF/Bild hochladen
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -308,6 +359,77 @@ export default function SimpleStammdatenManager() {
                 </Button>
               </div>
             </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {showUploadForm && (
+        <Card>
+          <CardHeader>
+            <CardTitle>PDF oder Bild hochladen</CardTitle>
+            <CardDescription>Laden Sie ein Analysezertifikat oder Produktdatenblatt hoch</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+              {!uploadedFile ? (
+                <>
+                  <FileText className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Ziehen Sie eine PDF- oder Bilddatei hierher oder klicken Sie, um eine Datei auszuwählen
+                  </p>
+                  <Input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    onChange={handleFileUpload}
+                    className="max-w-sm mx-auto"
+                  />
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-center gap-3">
+                    <FileText className="h-8 w-8 text-blue-500" />
+                    <span className="font-medium">{uploadedFile.name}</span>
+                  </div>
+
+                  {isAnalyzing ? (
+                    <div className="space-y-2 max-w-md mx-auto">
+                      <div className="flex justify-between text-sm">
+                        <span>Analysiere Dokument...</span>
+                        <span>{analyzeProgress}%</span>
+                      </div>
+                      <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-blue-500 transition-all duration-300"
+                          style={{ width: `${analyzeProgress}%` }}
+                        ></div>
+                      </div>
+                      <p className="text-xs text-muted-foreground text-center">
+                        Extrahiere Nährwerte und Produktinformationen
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2 justify-center">
+                      <Button onClick={() => setShowForm(true)}>Extrahierte Daten anzeigen</Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setUploadedFile(null)
+                          setShowUploadForm(false)
+                        }}
+                      >
+                        Abbrechen
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-4 justify-end">
+              <Button variant="outline" onClick={() => setShowUploadForm(false)} disabled={isAnalyzing}>
+                Zurück
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}

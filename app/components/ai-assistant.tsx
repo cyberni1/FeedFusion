@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -69,9 +69,6 @@ Stellen Sie mir gerne Ihre Frage!`,
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   // Auto-scroll to bottom when new messages are added
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages])
 
   const [quickQuestions] = useState([
     {
@@ -442,7 +439,6 @@ Können Sie Ihre Frage spezifizieren?`,
                       </div>
                     )}
                     {/* Invisible element to scroll to */}
-                    <div ref={messagesEndRef} />
                   </div>
                 </ScrollArea>
 
