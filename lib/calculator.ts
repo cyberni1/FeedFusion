@@ -59,3 +59,65 @@ export function calculateNutrition(recipe: Recipe, nutritionData: Record<string,
     energy: 0,
   }
 }
+
+/**
+ * Auto-Optimierung: Passt die Zutat mit dem höchsten Anteil an, um auf 100% zu kommen
+ */
+export function autoOptimizeRecipe(ingredients: Ingredient[], targetQuantity = 100): Ingredient[] {
+  // Filtere leere Zutaten heraus
+  const validIngredients = ingredients.filter((ing) => ing.name.trim() !== "" && ing.quantity > 0)
+
+  if (validIngredients.length === 0) {
+    return ingredients
+  }
+
+  // Berechne die aktuelle Gesamtmenge
+  const currentTotal = validIngredients.reduce((sum, ing) => sum + ing.quantity, 0)
+
+  // Wenn bereits bei 100%, keine Änderung nötig
+  if (Math.abs(currentTotal - targetQuantity) < 0.01) {
+    return ingredients
+  }
+
+  // Finde die Zutat mit dem höchsten Anteil
+  const maxIngredient = validIngredients.reduce((max, current) => (current.quantity > max.quantity ? current : max))
+
+  // Berechne die benötigte Anpassung
+  const adjustment = targetQuantity - currentTotal
+
+  // Erstelle eine neue Liste mit der angepassten Zutat
+  const optimizedIngredients = ingredients.map((ingredient) => {
+    if (ingredient.id === maxIngredient.id) {
+      const newQuantity = Math.max(0, ingredient.quantity + adjustment)
+      return {
+        ...ingredient,
+        quantity: Math.round(newQuantity * 100) / 100, // Runde auf 2 Dezimalstellen
+      }
+    }
+    return ingredient
+  })
+
+  return optimizedIngredients
+}
+
+/**
+ * Berechnet den Gesamtanteil aller Zutaten in Prozent
+ */
+export function calculateTotalPercentage(ingredients: Ingredient[]): number {
+  const total = ingredients.reduce((sum, ing) => sum + (ing.quantity || 0), 0)
+  return Math.round(total * 100) / 100
+}
+
+/**
+ * Konvertiert Mengen in Prozentanteile basierend auf Gesamtmenge
+ */
+export function convertToPercentages(ingredients: Ingredient[]): Ingredient[] {
+  const total = ingredients.reduce((sum, ing) => sum + (ing.quantity || 0), 0)
+
+  if (total === 0) return ingredients
+
+  return ingredients.map((ingredient) => ({
+    ...ingredient,
+    quantity: Math.round((ingredient.quantity / total) * 100 * 100) / 100,
+  }))
+}

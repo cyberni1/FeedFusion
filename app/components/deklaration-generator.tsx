@@ -249,106 +249,180 @@ export default function DeklarationGenerator() {
       const recipe = recipes.find((r) => r.id === declaration.recipeId)
       if (!recipe) return
 
-      const doc = new jsPDF()
-
-      // Header
-      doc.setFontSize(20)
-      doc.text("Futtermitteldeklaration", 20, 20)
-
-      doc.setFontSize(16)
-      doc.text(declaration.productName, 20, 30)
-
-      // Produktinformationen
-      doc.setFontSize(12)
-      doc.text("Produktinformationen:", 20, 45)
-      doc.text(`Hersteller: ${declaration.manufacturer}`, 25, 55)
-      doc.text(`Adresse: ${declaration.address}`, 25, 65)
-      doc.text(`Chargennummer: ${declaration.batchNumber}`, 25, 75)
-      doc.text(`Herstellungsdatum: ${declaration.productionDate}`, 25, 85)
-      doc.text(`Mindesthaltbarkeitsdatum: ${declaration.expiryDate}`, 25, 95)
-      doc.text(`Nettogewicht: ${declaration.netWeight}`, 25, 105)
-
-      // Zusammensetzung
-      doc.setFontSize(14)
-      doc.text("Zusammensetzung:", 20, 125)
-
-      const ingredientData = recipe.ingredients
-        .sort((a, b) => b.percentage - a.percentage)
-        .map((ing) => [ing.name, `${ing.percentage}%`])
-
-      autoTable(doc, {
-        head: [["Rohstoff", "Anteil"]],
-        body: ingredientData,
-        startY: 130,
-        styles: { fontSize: 10 },
-        headStyles: { fillColor: [41, 128, 185] },
+      // DIN A4 Format: 210 x 297 mm
+      const doc = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
       })
 
-      // Analytische Bestandteile
-      const finalY1 = (doc as any).lastAutoTable.finalY + 20
+      const pageWidth = 210
+      const pageHeight = 297
+      const margin = 15
+      const contentWidth = pageWidth - 2 * margin
+      let currentY = margin
+
+      // Header mit Logo-Platz
+      doc.setFontSize(18)
+      doc.setFont("helvetica", "bold")
+      doc.text("FUTTERMITTELDEKLARATION", margin, currentY)
+      currentY += 10
+
       doc.setFontSize(14)
-      doc.text("Analytische Bestandteile:", 20, finalY1)
+      doc.setFont("helvetica", "normal")
+      doc.text(declaration.productName, margin, currentY)
+      currentY += 8
+
+      doc.setFontSize(10)
+      doc.text("Alleinfuttermittel für Hunde", margin, currentY)
+      currentY += 12
+
+      // Produktinformationen in zwei Spalten
+      const leftColX = margin
+      const rightColX = margin + contentWidth / 2 + 5
+      const colWidth = contentWidth / 2 - 5
+
+      doc.setFontSize(10)
+      doc.setFont("helvetica", "bold")
+      doc.text("PRODUKTINFORMATIONEN:", leftColX, currentY)
+      currentY += 6
+
+      doc.setFont("helvetica", "normal")
+      doc.setFontSize(9)
+
+      // Linke Spalte
+      let leftY = currentY
+      doc.text(`Hersteller: ${declaration.manufacturer}`, leftColX, leftY)
+      leftY += 5
+      const addressLines = doc.splitTextToSize(`Adresse: ${declaration.address}`, colWidth)
+      doc.text(addressLines, leftColX, leftY)
+      leftY += addressLines.length * 4
+      doc.text(`Nettogewicht: ${declaration.netWeight}`, leftColX, leftY)
+
+      // Rechte Spalte
+      let rightY = currentY
+      doc.text(`Chargennummer: ${declaration.batchNumber}`, rightColX, rightY)
+      rightY += 5
+      doc.text(`Herstellungsdatum: ${declaration.productionDate}`, rightColX, rightY)
+      rightY += 5
+      doc.text(`MHD: ${declaration.expiryDate}`, rightColX, rightY)
+
+      currentY = Math.max(leftY, rightY) + 10
+
+      // Zusammensetzung
+      doc.setFontSize(11)
+      doc.setFont("helvetica", "bold")
+      doc.text("ZUSAMMENSETZUNG:", margin, currentY)
+      currentY += 6
+
+      doc.setFontSize(9)
+      doc.setFont("helvetica", "normal")
+      const ingredientText = recipe.ingredients
+        .sort((a, b) => b.percentage - a.percentage)
+        .map((ing) => `${ing.name} (${ing.percentage}%)`)
+        .join(", ")
+
+      const ingredientLines = doc.splitTextToSize(ingredientText, contentWidth)
+      doc.text(ingredientLines, margin, currentY)
+      currentY += ingredientLines.length * 4 + 8
+
+      // Analytische Bestandteile - kompakte Tabelle
+      doc.setFontSize(11)
+      doc.setFont("helvetica", "bold")
+      doc.text("ANALYTISCHE BESTANDTEILE:", margin, currentY)
+      currentY += 2
 
       const analyticalData = [
-        ["Rohprotein", `${recipe.analyticalComponents.protein.toFixed(1)}%`],
-        ["Rohfett", `${recipe.analyticalComponents.fat.toFixed(1)}%`],
-        ["Rohfaser", `${recipe.analyticalComponents.fiber.toFixed(1)}%`],
-        ["Rohasche", `${recipe.analyticalComponents.ash.toFixed(1)}%`],
-        ["Feuchte", `${recipe.analyticalComponents.moisture.toFixed(1)}%`],
+        [
+          `Rohprotein: ${recipe.analyticalComponents.protein.toFixed(1)}%`,
+          `Rohfett: ${recipe.analyticalComponents.fat.toFixed(1)}%`,
+        ],
+        [
+          `Rohfaser: ${recipe.analyticalComponents.fiber.toFixed(1)}%`,
+          `Rohasche: ${recipe.analyticalComponents.ash.toFixed(1)}%`,
+        ],
+        [
+          `Feuchte: ${recipe.analyticalComponents.moisture.toFixed(1)}%`,
+          `Energie: ${recipe.analyticalComponents.energy} kcal/kg`,
+        ],
       ]
 
       autoTable(doc, {
-        head: [["Nährstoff", "Gehalt"]],
         body: analyticalData,
-        startY: finalY1 + 5,
-        styles: { fontSize: 10 },
-        headStyles: { fillColor: [46, 125, 50] },
+        startY: currentY,
+        styles: {
+          fontSize: 9,
+          cellPadding: 2,
+          lineColor: [200, 200, 200],
+          lineWidth: 0.1,
+        },
+        columnStyles: {
+          0: { cellWidth: contentWidth / 2 },
+          1: { cellWidth: contentWidth / 2 },
+        },
+        theme: "grid",
+        margin: { left: margin, right: margin },
       })
 
-      // Zusatzstoffe
-      const finalY2 = (doc as any).lastAutoTable.finalY + 20
-      doc.setFontSize(14)
-      doc.text("Zusatzstoffe je kg:", 20, finalY2)
+      currentY = (doc as any).lastAutoTable.finalY + 8
 
-      const additiveData = recipe.additives.map((add) => [
-        add.eNumber ? `${add.name} (${add.eNumber})` : add.name,
-        add.category,
-        `${add.amount} ${add.unit}`,
-      ])
+      // Zusatzstoffe - kompakte Darstellung
+      doc.setFontSize(11)
+      doc.setFont("helvetica", "bold")
+      doc.text("ZUSATZSTOFFE JE KG:", margin, currentY)
+      currentY += 6
 
-      autoTable(doc, {
-        head: [["Zusatzstoff", "Kategorie", "Menge"]],
-        body: additiveData,
-        startY: finalY2 + 5,
-        styles: { fontSize: 10 },
-        headStyles: { fillColor: [142, 68, 173] },
+      doc.setFontSize(9)
+      doc.setFont("helvetica", "normal")
+      recipe.additives.forEach((add) => {
+        const addText = `${add.eNumber ? `${add.name} (${add.eNumber})` : add.name}: ${add.amount} ${add.unit}`
+        doc.text(addText, margin, currentY)
+        currentY += 4
       })
+
+      currentY += 6
 
       // Fütterungs- und Lagerhinweise
-      const finalY3 = (doc as any).lastAutoTable.finalY + 20
-      doc.setFontSize(14)
-      doc.text("Fütterungshinweise:", 20, finalY3)
-      doc.setFontSize(10)
-      const feedingLines = doc.splitTextToSize(declaration.feedingInstructions, 170)
-      doc.text(feedingLines, 20, finalY3 + 10)
+      doc.setFontSize(11)
+      doc.setFont("helvetica", "bold")
+      doc.text("FÜTTERUNGSHINWEISE:", margin, currentY)
+      currentY += 5
 
-      const finalY4 = finalY3 + 10 + feedingLines.length * 5
-      doc.setFontSize(14)
-      doc.text("Lagerhinweise:", 20, finalY4)
-      doc.setFontSize(10)
-      const storageLines = doc.splitTextToSize(declaration.storageInstructions, 170)
-      doc.text(storageLines, 20, finalY4 + 10)
+      doc.setFontSize(9)
+      doc.setFont("helvetica", "normal")
+      const feedingLines = doc.splitTextToSize(declaration.feedingInstructions, contentWidth)
+      doc.text(feedingLines, margin, currentY)
+      currentY += feedingLines.length * 4 + 6
 
-      // Footer
+      doc.setFontSize(11)
+      doc.setFont("helvetica", "bold")
+      doc.text("LAGERHINWEISE:", margin, currentY)
+      currentY += 5
+
+      doc.setFontSize(9)
+      doc.setFont("helvetica", "normal")
+      const storageLines = doc.splitTextToSize(declaration.storageInstructions, contentWidth)
+      doc.text(storageLines, margin, currentY)
+      currentY += storageLines.length * 4 + 10
+
+      // Footer - immer am unteren Rand
+      const footerY = pageHeight - 20
       doc.setFontSize(8)
-      doc.text(
-        "Deklaration gemäß EU-Verordnung (EG) Nr. 767/2009 - Erstellt mit FeedFusion",
-        20,
-        doc.internal.pageSize.height - 10,
-      )
+      doc.setFont("helvetica", "italic")
+      doc.text("Deklaration gemäß EU-Verordnung (EG) Nr. 767/2009", margin, footerY)
+      doc.text("Erstellt mit FeedFusion", margin, footerY + 4)
 
-      // Download
-      doc.save(`${declaration.productName.replace(/[^a-z0-9]/gi, "_")}_Deklaration.pdf`)
+      // Seitennummer
+      doc.text("Seite 1", pageWidth - margin - 15, footerY)
+
+      // Rahmen um das gesamte Dokument (optional)
+      doc.setDrawColor(200, 200, 200)
+      doc.setLineWidth(0.5)
+      doc.rect(margin - 2, margin - 2, contentWidth + 4, pageHeight - 2 * margin + 4)
+
+      // Download mit optimiertem Dateinamen
+      const fileName = `${declaration.productName.replace(/[^a-z0-9]/gi, "_")}_Deklaration_${declaration.batchNumber}.pdf`
+      doc.save(fileName)
     } catch (error) {
       console.error("PDF Export Fehler:", error)
       alert("PDF-Export fehlgeschlagen. Bitte versuchen Sie es erneut.")

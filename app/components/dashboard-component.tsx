@@ -19,7 +19,11 @@ import {
 } from "lucide-react"
 import DbStatusBadge from "./db-status-badge"
 
-export default function DashboardComponent() {
+interface DashboardComponentProps {
+  onQuickAction?: (action: string) => void
+}
+
+export default function DashboardComponent({ onQuickAction }: DashboardComponentProps) {
   const [stats, setStats] = useState({
     totalIngredients: 15,
     totalRecipes: 8,
@@ -249,28 +253,52 @@ export default function DashboardComponent() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            <Button variant="outline" className="h-20 flex flex-col gap-2">
-              <Database className="h-6 w-6" />
+            <Button
+              variant="outline"
+              className="h-20 flex flex-col gap-2 hover:bg-green-50 hover:border-green-300 transition-colors"
+              onClick={() => onQuickAction?.("add-ingredient")}
+            >
+              <Database className="h-6 w-6 text-green-600" />
               <span className="text-xs">Rohstoff hinzufügen</span>
             </Button>
-            <Button variant="outline" className="h-20 flex flex-col gap-2">
-              <Calculator className="h-6 w-6" />
+            <Button
+              variant="outline"
+              className="h-20 flex flex-col gap-2 hover:bg-blue-50 hover:border-blue-300 transition-colors"
+              onClick={() => onQuickAction?.("new-recipe")}
+            >
+              <Calculator className="h-6 w-6 text-blue-600" />
               <span className="text-xs">Neue Rezeptur</span>
             </Button>
-            <Button variant="outline" className="h-20 flex flex-col gap-2">
-              <FileText className="h-6 w-6" />
+            <Button
+              variant="outline"
+              className="h-20 flex flex-col gap-2 hover:bg-purple-50 hover:border-purple-300 transition-colors"
+              onClick={() => onQuickAction?.("create-declaration")}
+            >
+              <FileText className="h-6 w-6 text-purple-600" />
               <span className="text-xs">Deklaration erstellen</span>
             </Button>
-            <Button variant="outline" className="h-20 flex flex-col gap-2">
-              <Euro className="h-6 w-6" />
+            <Button
+              variant="outline"
+              className="h-20 flex flex-col gap-2 hover:bg-orange-50 hover:border-orange-300 transition-colors"
+              onClick={() => onQuickAction?.("calculate-costs")}
+            >
+              <Euro className="h-6 w-6 text-orange-600" />
               <span className="text-xs">Kosten berechnen</span>
             </Button>
-            <Button variant="outline" className="h-20 flex flex-col gap-2">
-              <BarChart3 className="h-6 w-6" />
+            <Button
+              variant="outline"
+              className="h-20 flex flex-col gap-2 hover:bg-indigo-50 hover:border-indigo-300 transition-colors"
+              onClick={() => onQuickAction?.("start-analysis")}
+            >
+              <BarChart3 className="h-6 w-6 text-indigo-600" />
               <span className="text-xs">Analyse starten</span>
             </Button>
-            <Button variant="outline" className="h-20 flex flex-col gap-2">
-              <Shield className="h-6 w-6" />
+            <Button
+              variant="outline"
+              className="h-20 flex flex-col gap-2 hover:bg-red-50 hover:border-red-300 transition-colors"
+              onClick={() => onQuickAction?.("check-compliance")}
+            >
+              <Shield className="h-6 w-6 text-red-600" />
               <span className="text-xs">Compliance prüfen</span>
             </Button>
           </div>

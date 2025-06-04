@@ -1,9 +1,10 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { calculateRecipe } from "@/lib/calculator"
+import { calculateRecipe, autoOptimizeRecipe, calculateTotalPercentage, convertToPercentages } from "@/lib/calculator"
 import { v4 as uuidv4 } from "uuid"
 import type { Recipe } from "@/types/recipe"
+import { AlertCircle, Zap, Percent, Calculator } from "lucide-react"
 
 const RezepturCalculator = () => {
   const [ingredients, setIngredients] = useState([{ id: uuidv4(), name: "", quantity: 0, unit: "g" }])
@@ -13,6 +14,8 @@ const RezepturCalculator = () => {
   const [savedRecipes, setSavedRecipes] = useState<Recipe[]>([])
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
+  const [isPercentageMode, setIsPercentageMode] = useState(false)
+  const [showOptimizationAlert, setShowOptimizationAlert] = useState(false)
 
   useEffect(() => {
     loadSavedRecipes()
@@ -116,149 +119,318 @@ const RezepturCalculator = () => {
     }
   }
 
+  const handleAutoOptimize = () => {
+    const optimizedIngredients = autoOptimizeRecipe(ingredients, isPercentageMode ? 100 : targetQuantity)
+    setIngredients(optimizedIngredients)
+    setShowOptimizationAlert(true)
+    setTimeout(() => setShowOptimizationAlert(false), 3000)
+  }
+
+  const handleTogglePercentageMode = () => {
+    if (isPercentageMode) {
+      // Von Prozent zu Gramm: Skaliere auf Zielmenge
+      const scaledIngredients = ingredients.map((ingredient) => ({
+        ...ingredient,
+        quantity: Math.round((ingredient.quantity / 100) * targetQuantity * 100) / 100,
+      }))
+      setIngredients(scaledIngredients)
+    } else {
+      // Von Gramm zu Prozent
+      const percentageIngredients = convertToPercentages(ingredients)
+      setIngredients(percentageIngredients)
+    }
+    setIsPercentageMode(!isPercentageMode)
+  }
+
+  const getTotalPercentage = () => {
+    return calculateTotalPercentage(ingredients)
+  }
+
+  const getStatusColor = () => {
+    const total = getTotalPercentage()
+    const target = isPercentageMode ? 100 : targetQuantity
+
+    if (Math.abs(total - target) < 0.1) return "text-green-600"
+    if (total > target) return "text-red-600"
+    return "text-yellow-600"
+  }
+
+  const validatePercentages = () => {
+    if (!isPercentageMode) return true
+    const total = getTotalPercentage()
+    return total <= 100
+  }
+
+  const getValidationMessage = () => {
+    if (!isPercentageMode) return null
+    const total = getTotalPercentage()
+    if (total > 100) {
+      return `Achtung: Gesamtanteil beträgt ${total}% (${(total - 100).toFixed(1)}% zu viel)`
+    }
+    if (total < 100) {
+      return `Hinweis: Gesamtanteil beträgt ${total}% (${(100 - total).toFixed(1)}% fehlen noch)`
+    }
+    return "✓ Perfekt: Gesamtanteil beträgt genau 100%"
+  }
+
   return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-2xl font-bold mb-4">Rezeptur-Rechner</h1>
+    <div className="container mx-auto p-6 max-w-4xl">
+      <div className="bg-white rounded-lg shadow-lg p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-2">
+            <Calculator className="h-8 w-8 text-blue-600" />
+            Rezeptur-Rechner
+          </h1>
 
-      <div className="mb-4">
-        <label htmlFor="recipeName" className="block text-gray-700 text-sm font-bold mb-2">
-          Rezeptur Name:
-        </label>
-        <input
-          type="text"
-          id="recipeName"
-          className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-          value={recipeName}
-          onChange={(e) => setRecipeName(e.target.value)}
-        />
-      </div>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
+              <button
+                onClick={() => isPercentageMode && handleTogglePercentageMode()}
+                className={`px-3 py-2 rounded-md font-medium transition-all ${
+                  !isPercentageMode ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800"
+                }`}
+              >
+                Gramm (g)
+              </button>
+              <button
+                onClick={() => !isPercentageMode && handleTogglePercentageMode()}
+                className={`px-3 py-2 rounded-md font-medium transition-all ${
+                  isPercentageMode ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800"
+                }`}
+              >
+                Prozent (%)
+              </button>
+            </div>
 
-      <div className="mb-4">
-        <label htmlFor="targetQuantity" className="block text-gray-700 text-sm font-bold mb-2">
-          Zielmenge (g):
-        </label>
-        <input
-          type="number"
-          id="targetQuantity"
-          className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-          value={targetQuantity}
-          onChange={(e) => setTargetQuantity(Number(e.target.value))}
-        />
-      </div>
+            <button
+              onClick={handleAutoOptimize}
+              className="flex items-center gap-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white px-4 py-2 rounded-lg font-medium hover:from-purple-600 hover:to-pink-600 transition-all transform hover:scale-105"
+            >
+              <Zap className="h-4 w-4" />
+              Auto-Optimierung
+            </button>
+          </div>
+        </div>
 
-      <h2 className="text-xl font-semibold mb-2">Zutaten:</h2>
-      {ingredients.map((ingredient) => (
-        <div key={ingredient.id} className="mb-2 flex items-center">
-          <input
-            type="text"
-            placeholder="Name"
-            className="shadow appearance-none border rounded w-1/3 py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mr-2"
-            value={ingredient.name}
-            onChange={(e) => handleIngredientChange(ingredient.id, "name", e.target.value)}
-          />
-          <input
-            type="number"
-            placeholder="Menge"
-            className="shadow appearance-none border rounded w-1/4 py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mr-2"
-            value={ingredient.quantity}
-            onChange={(e) => handleIngredientChange(ingredient.id, "quantity", Number(e.target.value))}
-          />
-          <select
-            className="shadow appearance-none border rounded w-1/6 py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mr-2"
-            value={ingredient.unit}
-            onChange={(e) => handleIngredientChange(ingredient.id, "unit", e.target.value)}
-          >
-            <option>g</option>
-            <option>ml</option>
-            <option>%</option>
-          </select>
+        {showOptimizationAlert && (
+          <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
+            <AlertCircle className="h-5 w-5 text-green-600" />
+            <span className="text-green-800">
+              Rezeptur wurde automatisch auf {isPercentageMode ? "100%" : `${targetQuantity}g`} optimiert!
+            </span>
+          </div>
+        )}
+
+        {isPercentageMode && (
+          <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <Percent className="h-5 w-5 text-blue-600" />
+              <span className="font-medium text-blue-800">Prozent-Modus aktiv</span>
+            </div>
+            <p className="text-sm text-blue-700">
+              Geben Sie die Anteile in Prozent ein. Die Summe sollte 100% ergeben. Nutzen Sie die Auto-Optimierung, um
+              automatisch auf 100% zu kommen.
+            </p>
+          </div>
+        )}
+
+        <div className="grid md:grid-cols-2 gap-6 mb-6">
+          <div>
+            <label htmlFor="recipeName" className="block text-gray-700 text-sm font-bold mb-2">
+              Rezeptur Name:
+            </label>
+            <input
+              type="text"
+              id="recipeName"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              value={recipeName}
+              onChange={(e) => setRecipeName(e.target.value)}
+              placeholder="z.B. Schweinefutter Premium"
+            />
+          </div>
+
+          {!isPercentageMode && (
+            <div>
+              <label htmlFor="targetQuantity" className="block text-gray-700 text-sm font-bold mb-2">
+                Zielmenge (g):
+              </label>
+              <input
+                type="number"
+                id="targetQuantity"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                value={targetQuantity}
+                onChange={(e) => setTargetQuantity(Number(e.target.value))}
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-semibold text-gray-800">Zutaten:</h2>
+            <div className="text-right">
+              <div className={`text-lg font-bold ${getStatusColor()}`}>
+                Gesamt: {getTotalPercentage()}
+                {isPercentageMode ? "%" : "g"}
+              </div>
+              {isPercentageMode && (
+                <div
+                  className={`text-sm mt-1 ${
+                    getTotalPercentage() === 100
+                      ? "text-green-600"
+                      : getTotalPercentage() > 100
+                        ? "text-red-600"
+                        : "text-yellow-600"
+                  }`}
+                >
+                  {getValidationMessage()}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {ingredients.map((ingredient, index) => (
+              <div key={ingredient.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                <div className="text-sm font-medium text-gray-500 w-8">{index + 1}.</div>
+                <input
+                  type="text"
+                  placeholder="Zutat eingeben..."
+                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  value={ingredient.name}
+                  onChange={(e) => handleIngredientChange(ingredient.id, "name", e.target.value)}
+                />
+                <input
+                  type="number"
+                  step={isPercentageMode ? "0.1" : "0.01"}
+                  min="0"
+                  max={isPercentageMode ? "100" : undefined}
+                  placeholder={isPercentageMode ? "0.0" : "Menge"}
+                  className="w-24 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  value={ingredient.quantity || ""}
+                  onChange={(e) => handleIngredientChange(ingredient.id, "quantity", Number(e.target.value))}
+                />
+                <select
+                  className="w-16 px-2 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  value={ingredient.unit}
+                  onChange={(e) => handleIngredientChange(ingredient.id, "unit", e.target.value)}
+                >
+                  <option value={isPercentageMode ? "%" : "g"}>{isPercentageMode ? "%" : "g"}</option>
+                  {!isPercentageMode && <option value="ml">ml</option>}
+                </select>
+                <button
+                  className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                  type="button"
+                  onClick={() => removeIngredient(ingredient.id)}
+                  disabled={ingredients.length === 1}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+
           <button
-            className="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
+            className="mt-4 w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg transition-colors"
             type="button"
-            onClick={() => removeIngredient(ingredient.id)}
+            onClick={addIngredient}
           >
-            Entfernen
+            + Zutat hinzufügen
           </button>
         </div>
-      ))}
-      <button
-        className="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mb-4"
-        type="button"
-        onClick={addIngredient}
-      >
-        Zutat hinzufügen
-      </button>
 
-      <button
-        className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2"
-        type="button"
-        onClick={handleCalculate}
-      >
-        Berechnen
-      </button>
+        <div className="flex gap-4 mb-6">
+          <button
+            className="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition-colors"
+            type="button"
+            onClick={handleCalculate}
+          >
+            Berechnen
+          </button>
 
-      {calculatedRecipe && (
-        <div className="mt-4">
-          <h2 className="text-xl font-semibold mb-2">Berechnete Rezeptur:</h2>
-          <ul className="list-disc list-inside">
-            {calculatedRecipe.ingredients.map((ingredient) => (
-              <li key={ingredient.id}>
-                {ingredient.name}: {ingredient.quantity} {ingredient.unit}
-              </li>
-            ))}
-          </ul>
-          <p className="font-bold">Gesamtmenge: {calculatedRecipe.targetQuantity} g</p>
+          {calculatedRecipe && (
+            <button
+              className="bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-4 rounded-lg transition-colors"
+              type="button"
+              onClick={handleSaveRecipe}
+            >
+              Speichern
+            </button>
+          )}
         </div>
-      )}
 
-      <button
-        className="bg-purple-500 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2"
-        type="button"
-        onClick={handleSaveRecipe}
-      >
-        Rezeptur speichern
-      </button>
+        {calculatedRecipe && (
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
+            <h2 className="text-xl font-semibold mb-4 text-blue-800">Berechnete Rezeptur:</h2>
+            <div className="grid gap-2">
+              {calculatedRecipe.ingredients.map((ingredient) => (
+                <div
+                  key={ingredient.id}
+                  className="flex justify-between items-center py-2 border-b border-blue-200 last:border-b-0"
+                >
+                  <span className="font-medium">{ingredient.name}</span>
+                  <span className="text-blue-700 font-bold">
+                    {ingredient.quantity} {ingredient.unit}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 pt-4 border-t border-blue-200">
+              <div className="flex justify-between items-center text-lg font-bold text-blue-800">
+                <span>Gesamtmenge:</span>
+                <span>
+                  {calculatedRecipe.targetQuantity} {isPercentageMode ? "%" : "g"}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
 
-      <div className="mt-4">
-        <h2 className="text-xl font-semibold mb-2">Gespeicherte Rezepturen:</h2>
-        <ul>
-          {savedRecipes.map((recipe) => (
-            <li key={recipe.id} className="mb-2">
-              <button
-                className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2"
-                onClick={() => handleLoadRecipe(recipe.id)}
-              >
-                {recipe.name}
-              </button>
-              {selectedRecipeId === recipe.id && (
-                <>
+        {savedRecipes.length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-xl font-semibold mb-4 text-gray-800">Gespeicherte Rezepturen:</h2>
+            <div className="grid gap-2">
+              {savedRecipes.map((recipe) => (
+                <div key={recipe.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                   <button
-                    className="bg-yellow-500 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2"
-                    onClick={() => setIsEditing(true)}
+                    className="flex-1 text-left font-medium text-gray-800 hover:text-blue-600 transition-colors"
+                    onClick={() => handleLoadRecipe(recipe.id)}
                   >
-                    Bearbeiten
+                    {recipe.name}
                   </button>
-                  <button
-                    className="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
-                    onClick={handleDeleteRecipe}
-                  >
-                    Löschen
-                  </button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+                  {selectedRecipeId === recipe.id && (
+                    <div className="flex gap-2">
+                      <button
+                        className="px-3 py-1 bg-yellow-500 hover:bg-yellow-600 text-white text-sm rounded transition-colors"
+                        onClick={() => setIsEditing(true)}
+                      >
+                        Bearbeiten
+                      </button>
+                      <button
+                        className="px-3 py-1 bg-red-500 hover:bg-red-600 text-white text-sm rounded transition-colors"
+                        onClick={handleDeleteRecipe}
+                      >
+                        Löschen
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {isEditing && selectedRecipeId && (
+          <div className="mt-4">
+            <button
+              className="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg transition-colors"
+              onClick={handleUpdateRecipe}
+            >
+              Rezeptur aktualisieren
+            </button>
+          </div>
+        )}
       </div>
-
-      {isEditing && selectedRecipeId && (
-        <button
-          className="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
-          onClick={handleUpdateRecipe}
-        >
-          Rezeptur aktualisieren
-        </button>
-      )}
     </div>
   )
 }

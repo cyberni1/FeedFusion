@@ -2,7 +2,7 @@
 import { useState } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Calculator, BarChart3, Database, Euro, Github, Search, Bot } from "lucide-react"
+import { FileText, Calculator, BarChart3, Database, Euro, Github, Search, Bot, TrendingUp } from "lucide-react"
 
 // Import aller Komponenten
 import DashboardComponent from "./components/dashboard-component"
@@ -13,9 +13,35 @@ import KalkulationModule from "./components/kalkulation-module"
 import GlobalSearch from "./components/global-search"
 import AiAssistant from "./components/ai-assistant"
 import GitIntegration from "./components/git-integration"
+import MarktAnalyse from "./components/markt-analyse"
 
 export default function FuttermittelTool() {
   const [activeTab, setActiveTab] = useState("dashboard")
+
+  const handleQuickAction = (action: string) => {
+    switch (action) {
+      case "add-ingredient":
+        setActiveTab("stammdaten")
+        break
+      case "new-recipe":
+        setActiveTab("rezeptur")
+        break
+      case "create-declaration":
+        setActiveTab("deklaration")
+        break
+      case "calculate-costs":
+        setActiveTab("kalkulation")
+        break
+      case "start-analysis":
+        setActiveTab("analyse")
+        break
+      case "check-compliance":
+        setActiveTab("dashboard")
+        break
+      default:
+        break
+    }
+  }
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: "#f0ebe5" }}>
@@ -41,13 +67,14 @@ export default function FuttermittelTool() {
                 </Badge>
                 <Badge variant="outline">EU-konform</Badge>
                 <Badge variant="outline">Live-Datenbank</Badge>
+                <Badge variant="outline">Marktanalyse</Badge>
               </div>
             </div>
           </div>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-8">
+          <TabsList className="grid w-full grid-cols-9">
             <TabsTrigger value="dashboard" className="flex items-center gap-2">
               <BarChart3 className="h-4 w-4" />
               Dashboard
@@ -76,6 +103,10 @@ export default function FuttermittelTool() {
               <Euro className="h-4 w-4" />
               Kalkulation
             </TabsTrigger>
+            <TabsTrigger value="analyse" className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Marktanalyse
+            </TabsTrigger>
             <TabsTrigger value="git" className="flex items-center gap-2">
               <Github className="h-4 w-4" />
               Git
@@ -83,7 +114,7 @@ export default function FuttermittelTool() {
           </TabsList>
 
           <TabsContent value="dashboard">
-            <DashboardComponent />
+            <DashboardComponent onQuickAction={handleQuickAction} />
           </TabsContent>
 
           <TabsContent value="search">
@@ -108,6 +139,10 @@ export default function FuttermittelTool() {
 
           <TabsContent value="kalkulation">
             <KalkulationModule />
+          </TabsContent>
+
+          <TabsContent value="analyse">
+            <MarktAnalyse />
           </TabsContent>
 
           <TabsContent value="git">
