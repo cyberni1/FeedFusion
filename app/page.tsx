@@ -1,7 +1,6 @@
 "use client"
 
 import React from "react"
-
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -11,7 +10,6 @@ import {
   FileText,
   Calculator,
   Upload,
-  TrendingUp,
   Shield,
   Clock,
   CheckCircle,
@@ -24,6 +22,8 @@ import {
   Github,
   Search,
   Bot,
+  RefreshCw,
+  XCircle,
 } from "lucide-react"
 import DatabaseStammdatenManager from "./components/database-stammdaten-manager"
 import RezepturCalculator from "./components/rezeptur-calculator"
@@ -32,7 +32,8 @@ import KalkulationModule from "./components/kalkulation-module"
 import GitIntegration from "./components/git-integration"
 import GlobalSearch from "./components/global-search"
 import AIAssistant from "./components/ai-assistant"
-import { getIngredients, getRecipes } from "../lib/database"
+import DashboardStats from "./components/dashboard-stats"
+import { getIngredients, getRecipes, getIngredientsCount, getDatabaseStatus } from "../lib/database"
 
 export default function FuttermittelTool() {
   const [activeTab, setActiveTab] = useState("dashboard")
@@ -42,33 +43,54 @@ export default function FuttermittelTool() {
     completedDeclarations: 0,
     pendingAnalysis: 0,
   })
+  const [isLoading, setIsLoading] = useState(false)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [error, setError] = useState<string>("")
+  const [dbStatus, setDbStatus] = useState(getDatabaseStatus())
 
-  // Lade echte Statistiken beim Laden der Komponente
-  React.useEffect(() => {
-    async function loadRealStats() {
-      try {
-        const ingredients = await getIngredients()
-        const recipes = await getRecipes()
+  // Lade Statistiken
+  const loadStats = async () => {
+    setIsLoading(true)
+    setError("")
 
-        setStats({
-          totalRecipes: recipes.length,
-          activeIngredients: ingredients.length,
-          completedDeclarations: 0, // Wird später implementiert
-          pendingAnalysis: 0, // Wird später implementiert
-        })
-      } catch (error) {
-        console.error("Fehler beim Laden der Statistiken:", error)
-        // Fallback auf 0 bei Fehlern
-        setStats({
-          totalRecipes: 0,
-          activeIngredients: 0,
-          completedDeclarations: 0,
-          pendingAnalysis: 0,
-        })
+    const status = getDatabaseStatus()
+    setDbStatus(status)
+
+    try {
+      const [ingredients, recipes, ingredientCount] = await Promise.all([
+        getIngredients(),
+        getRecipes(),
+        getIngredientsCount(),
+      ])
+
+      setStats({
+        totalRecipes: recipes.length,
+        activeIngredients: ingredientCount,
+        completedDeclarations: 0,
+        pendingAnalysis: 0,
+      })
+
+      if (status.isPreview) {
+        setError("Vorschaumodus: DATABASE_URL nicht korrekt konfiguriert")
       }
-    }
 
-    loadRealStats()
+      setLastUpdated(new Date())
+    } catch (error) {
+      console.error("Fehler beim Laden der Statistiken:", error)
+      setError(error instanceof Error ? error.message : "Unbekannter Fehler")
+      setStats({
+        totalRecipes: 0,
+        activeIngredients: 0,
+        completedDeclarations: 0,
+        pendingAnalysis: 0,
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  React.useEffect(() => {
+    loadStats()
   }, [])
 
   return (
@@ -130,22 +152,81 @@ export default function FuttermittelTool() {
 
           <TabsContent value="dashboard" className="space-y-6">
             {/* Database Status Card */}
-            <Card className="border-green-200 bg-green-50">
+            <Card
+              className={
+                dbStatus.isPreview
+                  ? "border-orange-200 bg-orange-50"
+                  : dbStatus.available
+                    ? "border-green-200 bg-green-50"
+                    : "border-red-200 bg-red-50"
+              }
+            >
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-green-800">
-                  <CheckCircle className="h-5 w-5" />
+                <CardTitle
+                  className={`flex items-center gap-2 ${
+                    dbStatus.isPreview ? "text-orange-800" : dbStatus.available ? "text-green-800" : "text-red-800"
+                  }`}
+                >
+                  {dbStatus.isPreview ? (
+                    <AlertTriangle className="h-5 w-5" />
+                  ) : dbStatus.available ? (
+                    <CheckCircle className="h-5 w-5" />
+                  ) : (
+                    <XCircle className="h-5 w-5" />
+                  )}
                   Datenbank-Status
+                  <Button variant="ghost" size="sm" onClick={loadStats} disabled={isLoading} className="ml-auto">
+                    <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+                    Aktualisieren
+                  </Button>
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-green-700 font-medium">✅ Neon PostgreSQL Datenbank verbunden</p>
-                    <p className="text-sm text-green-600">Alle Daten werden persistent gespeichert</p>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      {dbStatus.isPreview ? (
+                        <>
+                          <p className="text-orange-700 font-medium">⚠️ Vorschaumodus aktiv</p>
+                          <p className="text-sm text-orange-600">DATABASE_URL ist nicht korrekt konfiguriert</p>
+                        </>
+                      ) : dbStatus.available ? (
+                        <>
+                          <p className="text-green-700 font-medium">✅ Neon PostgreSQL Datenbank verbunden</p>
+                          <p className="text-sm text-green-600">Alle Daten werden persistent gespeichert</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-red-700 font-medium">❌ Datenbank nicht verfügbar</p>
+                          <p className="text-sm text-red-600">{dbStatus.message}</p>
+                        </>
+                      )}
+                    </div>
+                    <Badge
+                      variant="default"
+                      className={
+                        dbStatus.isPreview ? "bg-orange-600" : dbStatus.available ? "bg-green-600" : "bg-red-600"
+                      }
+                    >
+                      {dbStatus.isPreview ? "Vorschau" : dbStatus.available ? "Live" : "Offline"}
+                    </Badge>
                   </div>
-                  <Badge variant="default" className="bg-green-600">
-                    Live
-                  </Badge>
+
+                  {error && (
+                    <div
+                      className={`mt-2 p-2 border rounded text-sm ${
+                        dbStatus.isPreview ? "bg-orange-50 border-orange-200" : "bg-red-50 border-red-200"
+                      }`}
+                    >
+                      <strong>Status:</strong> {error}
+                    </div>
+                  )}
+
+                  {lastUpdated && (
+                    <p className="text-xs text-gray-500">
+                      Letzte Aktualisierung: {lastUpdated.toLocaleTimeString("de-DE")}
+                    </p>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -158,8 +239,10 @@ export default function FuttermittelTool() {
                   <Calculator className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{stats.totalRecipes}</div>
-                  <p className="text-xs text-muted-foreground">Aus Datenbank geladen</p>
+                  <div className="text-2xl font-bold">{isLoading ? "..." : stats.totalRecipes}</div>
+                  <p className="text-xs text-muted-foreground">
+                    {dbStatus.isPreview ? "Beispieldaten" : dbStatus.available ? "Aus Datenbank" : "Nicht verfügbar"}
+                  </p>
                 </CardContent>
               </Card>
 
@@ -169,8 +252,14 @@ export default function FuttermittelTool() {
                   <Database className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{stats.activeIngredients}</div>
-                  <p className="text-xs text-muted-foreground">In Neon-Datenbank</p>
+                  <div className="text-2xl font-bold">{isLoading ? "..." : stats.activeIngredients}</div>
+                  <p className="text-xs text-muted-foreground">
+                    {dbStatus.isPreview
+                      ? "Beispieldaten"
+                      : dbStatus.available
+                        ? "In Neon-Datenbank"
+                        : "Nicht verfügbar"}
+                  </p>
                 </CardContent>
               </Card>
 
@@ -180,8 +269,10 @@ export default function FuttermittelTool() {
                   <FileText className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{stats.completedDeclarations}</div>
-                  <p className="text-xs text-muted-foreground">Rechtssicher erstellt</p>
+                  <div className="text-2xl font-bold">{isLoading ? "..." : stats.completedDeclarations}</div>
+                  <p className="text-xs text-muted-foreground">
+                    {dbStatus.isPreview ? "Beispieldaten" : "Rechtssicher erstellt"}
+                  </p>
                 </CardContent>
               </Card>
 
@@ -191,11 +282,16 @@ export default function FuttermittelTool() {
                   <AlertTriangle className="h-4 w-4 text-yellow-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{stats.pendingAnalysis}</div>
-                  <p className="text-xs text-muted-foreground">Warten auf Verarbeitung</p>
+                  <div className="text-2xl font-bold">{isLoading ? "..." : stats.pendingAnalysis}</div>
+                  <p className="text-xs text-muted-foreground">
+                    {dbStatus.isPreview ? "Beispieldaten" : "Warten auf Verarbeitung"}
+                  </p>
                 </CardContent>
               </Card>
             </div>
+
+            {/* Erweiterte Dashboard-Statistiken */}
+            <DashboardStats />
 
             {/* Features Overview */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -212,17 +308,13 @@ export default function FuttermittelTool() {
                       <Database className="h-4 w-4" />
                       <span>Neon PostgreSQL Integration</span>
                     </div>
-                    <Badge variant="default" className="bg-green-600">
-                      Aktiv
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Upload className="h-4 w-4" />
-                      <span>PDF-Upload & Analyse</span>
-                    </div>
-                    <Badge variant="default" className="bg-green-600">
-                      Aktiv
+                    <Badge
+                      variant="default"
+                      className={
+                        dbStatus.isPreview ? "bg-orange-600" : dbStatus.available ? "bg-green-600" : "bg-red-600"
+                      }
+                    >
+                      {dbStatus.isPreview ? "Vorschau" : dbStatus.available ? "Aktiv" : "Offline"}
                     </Badge>
                   </div>
                   <div className="flex items-center justify-between">
@@ -247,15 +339,6 @@ export default function FuttermittelTool() {
                     <div className="flex items-center gap-2">
                       <Github className="h-4 w-4" />
                       <span>Git-Integration</span>
-                    </div>
-                    <Badge variant="default" className="bg-green-600">
-                      Aktiv
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className="h-4 w-4" />
-                      <span>Automatische Optimierung</span>
                     </div>
                     <Badge variant="default" className="bg-green-600">
                       Aktiv
@@ -301,7 +384,11 @@ export default function FuttermittelTool() {
             <Card>
               <CardHeader>
                 <CardTitle>Schnellzugriff</CardTitle>
-                <CardDescription>Häufig verwendete Aktionen</CardDescription>
+                <CardDescription>
+                  {dbStatus.isPreview
+                    ? "Im Vorschaumodus sind nur Ansichtsfunktionen verfügbar"
+                    : "Häufig verwendete Aktionen"}
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-3 md:grid-cols-6 gap-4">
@@ -311,35 +398,11 @@ export default function FuttermittelTool() {
                     onClick={() => setActiveTab("stammdaten")}
                   >
                     <Upload className="h-6 w-6" />
-                    Rohstoff anlegen
+                    Rohstoffe anzeigen
                   </Button>
-                  <Button
-                    variant="outline"
-                    className="h-20 flex flex-col gap-2"
-                    onClick={() => setActiveTab("rezeptur")}
-                  >
-                    <Calculator className="h-6 w-6" />
-                    Neue Rezeptur
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="h-20 flex flex-col gap-2"
-                    onClick={() => setActiveTab("deklaration")}
-                  >
-                    <FileText className="h-6 w-6" />
-                    Deklaration erstellen
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="h-20 flex flex-col gap-2"
-                    onClick={() => setActiveTab("kalkulation")}
-                  >
-                    <Euro className="h-6 w-6" />
-                    Kosten kalkulieren
-                  </Button>
-                  <Button variant="outline" className="h-20 flex flex-col gap-2" onClick={() => setActiveTab("git")}>
-                    <Github className="h-6 w-6" />
-                    Git-Verwaltung
+                  <Button variant="outline" className="h-20 flex flex-col gap-2" onClick={() => setActiveTab("search")}>
+                    <Search className="h-6 w-6" />
+                    Suche
                   </Button>
                   <Button
                     variant="outline"
@@ -348,6 +411,28 @@ export default function FuttermittelTool() {
                   >
                     <Bot className="h-6 w-6" />
                     AI-Assistent
+                  </Button>
+                  <Button variant="outline" className="h-20 flex flex-col gap-2" onClick={() => setActiveTab("git")}>
+                    <Github className="h-6 w-6" />
+                    Git-Verwaltung
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-20 flex flex-col gap-2"
+                    disabled={dbStatus.isPreview}
+                    onClick={() => setActiveTab("rezeptur")}
+                  >
+                    <Calculator className="h-6 w-6" />
+                    Neue Rezeptur
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-20 flex flex-col gap-2"
+                    disabled={dbStatus.isPreview}
+                    onClick={() => setActiveTab("deklaration")}
+                  >
+                    <FileText className="h-6 w-6" />
+                    Deklaration
                   </Button>
                 </div>
               </CardContent>

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, Plus, Edit, Trash2, Eye, Save, CheckCircle } from "lucide-react"
+import { Search, Plus, Edit, Trash2, Eye, Save } from "lucide-react"
 import { createIngredientAction, deleteIngredientAction } from "@/app/actions/ingredient-actions"
 import { getIngredients, searchIngredients, type Ingredient } from "@/lib/database"
 
@@ -19,6 +19,7 @@ export default function DatabaseStammdatenManager() {
   const [selectedCategory, setSelectedCategory] = useState("all")
   const [showForm, setShowForm] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     name: "",
     type: "Einzelfuttermittel",
@@ -40,10 +41,12 @@ export default function DatabaseStammdatenManager() {
   const loadIngredients = async () => {
     try {
       setLoading(true)
+      setError(null)
       const data = await getIngredients()
       setIngredients(data)
     } catch (error) {
       console.error("Error loading ingredients:", error)
+      setError("Fehler beim Laden der Rohstoffe. Bitte versuchen Sie es später erneut.")
     } finally {
       setLoading(false)
     }
@@ -52,10 +55,12 @@ export default function DatabaseStammdatenManager() {
   const handleSearch = async () => {
     try {
       setLoading(true)
+      setError(null)
       const data = await searchIngredients(searchTerm, selectedCategory)
       setIngredients(data)
     } catch (error) {
       console.error("Error searching ingredients:", error)
+      setError("Fehler bei der Suche. Bitte versuchen Sie es später erneut.")
     } finally {
       setLoading(false)
     }
@@ -77,36 +82,46 @@ export default function DatabaseStammdatenManager() {
     formDataObj.append("price", formData.price)
     formDataObj.append("supplier", formData.supplier)
 
-    const result = await createIngredientAction(formDataObj)
+    try {
+      const result = await createIngredientAction(formDataObj)
 
-    if (result.success) {
-      setFormData({
-        name: "",
-        type: "Einzelfuttermittel",
-        category: "Proteinquelle",
-        protein: "",
-        fat: "",
-        fiber: "",
-        ash: "",
-        moisture: "",
-        energy: "",
-        price: "",
-        supplier: "",
-      })
-      setShowForm(false)
-      loadIngredients()
-    } else {
-      alert(result.error)
+      if (result.success) {
+        setFormData({
+          name: "",
+          type: "Einzelfuttermittel",
+          category: "Proteinquelle",
+          protein: "",
+          fat: "",
+          fiber: "",
+          ash: "",
+          moisture: "",
+          energy: "",
+          price: "",
+          supplier: "",
+        })
+        setShowForm(false)
+        loadIngredients()
+      } else {
+        setError(result.error)
+      }
+    } catch (error) {
+      console.error("Error creating ingredient:", error)
+      setError("Fehler beim Erstellen des Rohstoffs. Bitte versuchen Sie es später erneut.")
     }
   }
 
   const handleDelete = async (id: number) => {
     if (confirm("Sind Sie sicher, dass Sie diesen Rohstoff löschen möchten?")) {
-      const result = await deleteIngredientAction(id)
-      if (result.success) {
-        loadIngredients()
-      } else {
-        alert(result.error)
+      try {
+        const result = await deleteIngredientAction(id)
+        if (result.success) {
+          loadIngredients()
+        } else {
+          setError(result.error)
+        }
+      } catch (error) {
+        console.error("Error deleting ingredient:", error)
+        setError("Fehler beim Löschen des Rohstoffs. Bitte versuchen Sie es später erneut.")
       }
     }
   }
@@ -136,11 +151,15 @@ export default function DatabaseStammdatenManager() {
           <h2 className="text-3xl font-bold">Stammdatenverwaltung (Datenbank)</h2>
           <p className="text-muted-foreground">Rohstoffe in der Neon-Datenbank verwalten</p>
         </div>
-        <Button onClick={() => setShowForm(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Rohstoff anlegen
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => setShowForm(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Rohstoff anlegen
+          </Button>
+        </div>
       </div>
+
+      {error && <div className="bg-red-50 border border-red-200 text-red-800 rounded-md p-4 mb-4">{error}</div>}
 
       {showForm && (
         <Card>
@@ -218,7 +237,7 @@ export default function DatabaseStammdatenManager() {
                       step="0.1"
                       value={formData.protein}
                       onChange={(e) => setFormData((prev) => ({ ...prev, protein: e.target.value }))}
-                      placeholder="z.B. 65.0"
+                      placeholder="z.B. 65,0"
                     />
                   </div>
 
@@ -230,7 +249,7 @@ export default function DatabaseStammdatenManager() {
                       step="0.1"
                       value={formData.fat}
                       onChange={(e) => setFormData((prev) => ({ ...prev, fat: e.target.value }))}
-                      placeholder="z.B. 12.0"
+                      placeholder="z.B. 12,0"
                     />
                   </div>
 
@@ -242,7 +261,7 @@ export default function DatabaseStammdatenManager() {
                       step="0.1"
                       value={formData.fiber}
                       onChange={(e) => setFormData((prev) => ({ ...prev, fiber: e.target.value }))}
-                      placeholder="z.B. 2.5"
+                      placeholder="z.B. 2,5"
                     />
                   </div>
 
@@ -254,7 +273,7 @@ export default function DatabaseStammdatenManager() {
                       step="0.1"
                       value={formData.ash}
                       onChange={(e) => setFormData((prev) => ({ ...prev, ash: e.target.value }))}
-                      placeholder="z.B. 15.0"
+                      placeholder="z.B. 15,0"
                     />
                   </div>
 
@@ -266,7 +285,7 @@ export default function DatabaseStammdatenManager() {
                       step="0.1"
                       value={formData.moisture}
                       onChange={(e) => setFormData((prev) => ({ ...prev, moisture: e.target.value }))}
-                      placeholder="z.B. 8.0"
+                      placeholder="z.B. 8,0"
                     />
                   </div>
 
@@ -278,7 +297,7 @@ export default function DatabaseStammdatenManager() {
                       step="0.01"
                       value={formData.price}
                       onChange={(e) => setFormData((prev) => ({ ...prev, price: e.target.value }))}
-                      placeholder="z.B. 2.45"
+                      placeholder="z.B. 2,45"
                     />
                   </div>
                 </div>
@@ -300,11 +319,8 @@ export default function DatabaseStammdatenManager() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CheckCircle className="h-5 w-5 text-green-500" />
-            Rohstoffdatenbank ({ingredients.length} Einträge)
-          </CardTitle>
-          <CardDescription>Live-Daten aus der Neon PostgreSQL-Datenbank - B.Ehmer</CardDescription>
+          <CardTitle className="flex items-center gap-2">Rohstoffdatenbank ({ingredients.length} Einträge)</CardTitle>
+          <CardDescription>Live-Daten aus der Neon PostgreSQL-Datenbank</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex gap-4">
@@ -314,7 +330,7 @@ export default function DatabaseStammdatenManager() {
                 <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="search"
-                  placeholder="Rohstoff oder Lieferant suchen... - B.Ehmer"
+                  placeholder="Rohstoff oder Lieferant suchen..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   onKeyPress={(e) => e.key === "Enter" && handleSearch()}
@@ -365,8 +381,8 @@ export default function DatabaseStammdatenManager() {
                   <TableRow key={ingredient.id}>
                     <TableCell>
                       <div>
-                        <div className="font-medium">{ingredient.name} - B.Ehmer</div>
-                        <div className="text-sm text-muted-foreground">{ingredient.supplier} - B.Ehmer</div>
+                        <div className="font-medium">{ingredient.name}</div>
+                        <div className="text-sm text-muted-foreground">{ingredient.supplier}</div>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -403,7 +419,7 @@ export default function DatabaseStammdatenManager() {
 
           {ingredients.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
-              Keine Rohstoffe gefunden. Legen Sie den ersten Rohstoff an! - B.Ehmer
+              Keine Rohstoffe gefunden. Legen Sie den ersten Rohstoff an!
             </div>
           )}
         </CardContent>

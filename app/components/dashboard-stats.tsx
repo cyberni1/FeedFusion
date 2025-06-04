@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { TrendingUp, TrendingDown, Package, FileText, Clock, Beaker } from "lucide-react"
+import { TrendingUp, TrendingDown, Package, FileText, Clock, Beaker, AlertTriangle } from "lucide-react"
 import { getDashboardStats, getRecentActivity } from "../actions/dashboard-actions"
+import { isDatabaseConnected } from "../../lib/database"
 
 interface DashboardStats {
   activeRecipes: number
@@ -40,15 +41,29 @@ export default function DashboardStats() {
     recentIngredients: [],
   })
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [dbConnected, setDbConnected] = useState(true)
 
   useEffect(() => {
     async function loadData() {
       try {
+        // Prüfen, ob die Datenbank verbunden ist
+        const isConnected = isDatabaseConnected()
+        setDbConnected(isConnected)
+
+        if (!isConnected) {
+          setError("Datenbank nicht verbunden - bitte DATABASE_URL korrekt konfigurieren")
+          setLoading(false)
+          return
+        }
+
         const [statsData, activityData] = await Promise.all([getDashboardStats(), getRecentActivity()])
         setStats(statsData)
         setActivity(activityData)
+        setError(null)
       } catch (error) {
         console.error("Fehler beim Laden der Dashboard-Daten:", error)
+        setError(error instanceof Error ? error.message : "Unbekannter Fehler")
       } finally {
         setLoading(false)
       }
@@ -70,6 +85,27 @@ export default function DashboardStats() {
             </CardContent>
           </Card>
         ))}
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card className="col-span-full">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-yellow-500" />
+              Datenbank nicht verfügbar
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">{error}</p>
+            <p className="text-xs text-muted-foreground mt-2">
+              Bitte stellen Sie sicher, dass die DATABASE_URL Umgebungsvariable korrekt gesetzt ist.
+            </p>
+          </CardContent>
+        </Card>
       </div>
     )
   }

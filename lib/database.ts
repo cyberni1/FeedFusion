@@ -1,11 +1,24 @@
 import { neon } from "@neondatabase/serverless"
 
-// Check if DATABASE_URL is available
-const isDatabaseAvailable = !!process.env.DATABASE_URL
+// Check if DATABASE_URL is available and valid
+const DATABASE_URL = process.env.DATABASE_URL
+const isValidDatabaseUrl = DATABASE_URL && DATABASE_URL.startsWith("postgresql://")
 
+// Initialize database connection only if URL is valid
 let sql: any = null
-if (isDatabaseAvailable) {
-  sql = neon(process.env.DATABASE_URL)
+let isConnected = false
+
+if (isValidDatabaseUrl) {
+  try {
+    sql = neon(DATABASE_URL)
+    isConnected = true
+    console.log("✅ Neon database connection initialized successfully")
+  } catch (error) {
+    console.error("❌ Failed to initialize database connection:", error)
+    isConnected = false
+  }
+} else {
+  console.warn("⚠️ DATABASE_URL is not set or invalid. Expected format: postgresql://...")
 }
 
 export interface Ingredient {
@@ -61,49 +74,66 @@ export interface Declaration {
   updated_at: string
 }
 
-// Fallback data for development/demo
-const DEMO_INGREDIENTS: Ingredient[] = [
+// Sample data for when database is not available
+const SAMPLE_INGREDIENTS: Ingredient[] = [
   {
     id: 1,
-    name: "Hühnerfleischmehl",
-    category: "Proteinquelle",
+    name: "Weizen",
+    category: "Getreide",
     type: "Einzelfuttermittel",
-    protein: 65.0,
-    fat: 12.0,
-    fiber: 2.5,
-    ash: 15.0,
-    moisture: 8.0,
-    energy: 4200,
-    price: 2.45,
-    supplier: "Premium Protein GmbH",
+    protein: 12.0,
+    fat: 2.0,
+    fiber: 3.0,
+    ash: 1.8,
+    moisture: 12.0,
+    energy: 3200,
+    price: 0.28,
+    supplier: "Agrar GmbH",
     status: "active",
-    created_at: "2024-01-15T10:00:00Z",
-    updated_at: "2024-01-15T10:00:00Z",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   },
   {
     id: 2,
-    name: "Reis",
-    category: "Kohlenhydratquelle",
+    name: "Mais",
+    category: "Getreide",
     type: "Einzelfuttermittel",
-    protein: 7.5,
-    fat: 0.8,
-    fiber: 1.2,
+    protein: 9.0,
+    fat: 4.0,
+    fiber: 2.5,
     ash: 1.5,
-    moisture: 12.0,
-    energy: 3800,
-    price: 0.85,
-    supplier: "Getreide AG",
+    moisture: 13.0,
+    energy: 3300,
+    price: 0.26,
+    supplier: "Agrar GmbH",
     status: "active",
-    created_at: "2024-01-14T10:00:00Z",
-    updated_at: "2024-01-14T10:00:00Z",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 3,
+    name: "Sojaschrot",
+    category: "Eiweißfuttermittel",
+    type: "Einzelfuttermittel",
+    protein: 48.0,
+    fat: 2.0,
+    fiber: 4.0,
+    ash: 6.0,
+    moisture: 12.0,
+    energy: 3500,
+    price: 0.45,
+    supplier: "Protein AG",
+    status: "active",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   },
 ]
 
 // Ingredient functions
 export async function getIngredients(): Promise<Ingredient[]> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, using demo data")
-    return DEMO_INGREDIENTS
+  if (!isConnected || !sql) {
+    console.log("Using sample data - database not connected")
+    return SAMPLE_INGREDIENTS
   }
 
   try {
@@ -112,19 +142,36 @@ export async function getIngredients(): Promise<Ingredient[]> {
       WHERE status = 'active' 
       ORDER BY name ASC
     `
+    console.log("Database query result:", result.length, "ingredients found")
     return result as Ingredient[]
   } catch (error) {
-    console.error("Database error, falling back to demo data:", error)
-    return DEMO_INGREDIENTS
+    console.error("Database error:", error)
+    return SAMPLE_INGREDIENTS
+  }
+}
+
+export async function getIngredientsCount(): Promise<number> {
+  if (!isConnected || !sql) {
+    return SAMPLE_INGREDIENTS.length
+  }
+
+  try {
+    const result = await sql`
+      SELECT COUNT(*) as count FROM ingredients 
+      WHERE status = 'active'
+    `
+    return Number.parseInt(result[0].count)
+  } catch (error) {
+    console.error("Database error:", error)
+    return SAMPLE_INGREDIENTS.length
   }
 }
 
 export async function createIngredient(
   ingredient: Omit<Ingredient, "id" | "created_at" | "updated_at">,
 ): Promise<Ingredient> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, cannot create ingredient")
-    throw new Error("Database not available")
+  if (!isConnected || !sql) {
+    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
   }
 
   try {
@@ -147,9 +194,8 @@ export async function createIngredient(
 }
 
 export async function updateIngredient(id: number, updates: Partial<Ingredient>): Promise<Ingredient> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, cannot update ingredient")
-    throw new Error("Database not available")
+  if (!isConnected || !sql) {
+    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
   }
 
   try {
@@ -180,9 +226,8 @@ export async function updateIngredient(id: number, updates: Partial<Ingredient>)
 }
 
 export async function deleteIngredient(id: number): Promise<void> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, cannot delete ingredient")
-    throw new Error("Database not available")
+  if (!isConnected || !sql) {
+    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
   }
 
   try {
@@ -195,8 +240,7 @@ export async function deleteIngredient(id: number): Promise<void> {
 
 // Recipe functions
 export async function getRecipes(): Promise<Recipe[]> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, returning empty recipe list")
+  if (!isConnected || !sql) {
     return []
   }
 
@@ -213,9 +257,8 @@ export async function getRecipes(): Promise<Recipe[]> {
 }
 
 export async function createRecipe(recipe: Omit<Recipe, "id" | "created_at" | "updated_at">): Promise<Recipe> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, cannot create recipe")
-    throw new Error("Database not available")
+  if (!isConnected || !sql) {
+    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
   }
 
   try {
@@ -234,25 +277,8 @@ export async function createRecipe(recipe: Omit<Recipe, "id" | "created_at" | "u
 export async function getRecipeWithIngredients(
   recipeId: number,
 ): Promise<Recipe & { ingredients: RecipeIngredient[] }> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, using demo recipe with ingredients")
-    return {
-      id: 0,
-      name: "Demo Recipe",
-      animal_type: "Dog",
-      life_stage: "Adult",
-      status: "active",
-      version: "1.0",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      ingredients: DEMO_INGREDIENTS.map((i) => ({
-        id: 0,
-        recipe_id: 0,
-        ingredient_id: i.id,
-        percentage: 10,
-        ingredient: i,
-      })),
-    }
+  if (!isConnected || !sql) {
+    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
   }
 
   try {
@@ -286,23 +312,7 @@ export async function getRecipeWithIngredients(
     }
   } catch (error) {
     console.error("Database error:", error)
-    return {
-      id: 0,
-      name: "Demo Recipe",
-      animal_type: "Dog",
-      life_stage: "Adult",
-      status: "active",
-      version: "1.0",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      ingredients: DEMO_INGREDIENTS.map((i) => ({
-        id: 0,
-        recipe_id: 0,
-        ingredient_id: i.id,
-        percentage: 10,
-        ingredient: i,
-      })),
-    }
+    throw error
   }
 }
 
@@ -311,9 +321,8 @@ export async function addIngredientToRecipe(
   ingredientId: number,
   percentage: number,
 ): Promise<RecipeIngredient> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, cannot add ingredient to recipe")
-    throw new Error("Database not available")
+  if (!isConnected || !sql) {
+    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
   }
 
   try {
@@ -332,9 +341,8 @@ export async function addIngredientToRecipe(
 }
 
 export async function removeIngredientFromRecipe(recipeId: number, ingredientId: number): Promise<void> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, cannot remove ingredient from recipe")
-    throw new Error("Database not available")
+  if (!isConnected || !sql) {
+    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
   }
 
   try {
@@ -352,9 +360,8 @@ export async function removeIngredientFromRecipe(recipeId: number, ingredientId:
 export async function createDeclaration(
   declaration: Omit<Declaration, "id" | "created_at" | "updated_at">,
 ): Promise<Declaration> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, cannot create declaration")
-    throw new Error("Database not available")
+  if (!isConnected || !sql) {
+    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
   }
 
   try {
@@ -378,8 +385,7 @@ export async function createDeclaration(
 }
 
 export async function getDeclarations(): Promise<Declaration[]> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, returning empty declaration list")
+  if (!isConnected || !sql) {
     return []
   }
 
@@ -399,9 +405,12 @@ export async function getDeclarations(): Promise<Declaration[]> {
 
 // Search functions
 export async function searchIngredients(searchTerm: string, category?: string): Promise<Ingredient[]> {
-  if (!isDatabaseAvailable || !sql) {
-    console.warn("Database not available, using demo data for search")
-    return DEMO_INGREDIENTS
+  if (!isConnected || !sql) {
+    return SAMPLE_INGREDIENTS.filter(
+      (i) =>
+        i.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        i.supplier.toLowerCase().includes(searchTerm.toLowerCase()),
+    )
   }
 
   try {
@@ -409,6 +418,7 @@ export async function searchIngredients(searchTerm: string, category?: string): 
       SELECT * FROM ingredients 
       WHERE status = 'active' 
       AND (name ILIKE ${`%${searchTerm}%`} OR supplier ILIKE ${`%${searchTerm}%`})
+      ORDER BY name ASC
     `
 
     if (category && category !== "all") {
@@ -417,6 +427,7 @@ export async function searchIngredients(searchTerm: string, category?: string): 
         WHERE status = 'active' 
         AND category = ${category}
         AND (name ILIKE ${`%${searchTerm}%`} OR supplier ILIKE ${`%${searchTerm}%`})
+        ORDER BY name ASC
       `
     }
 
@@ -424,6 +435,43 @@ export async function searchIngredients(searchTerm: string, category?: string): 
     return result as Ingredient[]
   } catch (error) {
     console.error("Database error:", error)
-    return DEMO_INGREDIENTS
+    return SAMPLE_INGREDIENTS
+  }
+}
+
+// Database status check
+export function isDatabaseConnected(): boolean {
+  return isConnected && !!sql
+}
+
+export function getDatabaseStatus(): { available: boolean; message: string; isPreview: boolean } {
+  if (!DATABASE_URL) {
+    return {
+      available: false,
+      message: "DATABASE_URL Umgebungsvariable nicht gesetzt",
+      isPreview: true,
+    }
+  }
+
+  if (!isValidDatabaseUrl) {
+    return {
+      available: false,
+      message: "DATABASE_URL ist ungültig - erwartet postgresql://...",
+      isPreview: true,
+    }
+  }
+
+  if (!isConnected || !sql) {
+    return {
+      available: false,
+      message: "Datenbankverbindung konnte nicht initialisiert werden",
+      isPreview: false,
+    }
+  }
+
+  return {
+    available: true,
+    message: "Neon PostgreSQL Datenbank verbunden",
+    isPreview: false,
   }
 }

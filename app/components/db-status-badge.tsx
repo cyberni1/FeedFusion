@@ -2,31 +2,64 @@
 
 import { useState, useEffect } from "react"
 import { Badge } from "@/components/ui/badge"
-import { Database } from "lucide-react"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Database, AlertCircle } from "lucide-react"
 
 export default function DbStatusBadge() {
-  const [dbStatus, setDbStatus] = useState<"connected" | "disconnected" | "checking">("checking")
+  const [status, setStatus] = useState<"connected" | "disconnected" | "invalid" | "loading">("loading")
+  const [message, setMessage] = useState("Prüfe Datenbankverbindung...")
 
   useEffect(() => {
-    // Hier könnte später eine echte Prüfung der Datenbankverbindung erfolgen
-    // Für jetzt simulieren wir eine Verbindungsprüfung
-    const timer = setTimeout(() => {
-      setDbStatus("disconnected")
-    }, 1000)
+    async function checkDbConnection() {
+      try {
+        const response = await fetch("/api/db-status")
+        const data = await response.json()
 
-    return () => clearTimeout(timer)
+        if (data.connected) {
+          setStatus("connected")
+          setMessage(`Neon PostgreSQL Datenbank verbunden: ${data.database || "neondb"}`)
+        } else if (data.invalid) {
+          setStatus("invalid")
+          setMessage("Ungültige DATABASE_URL: Muss mit postgresql:// beginnen")
+        } else {
+          setStatus("disconnected")
+          setMessage(data.error || "Datenbank nicht verbunden")
+        }
+      } catch (error) {
+        setStatus("disconnected")
+        setMessage("Fehler beim Prüfen der Datenbankverbindung")
+      }
+    }
+
+    checkDbConnection()
   }, [])
 
+  const getStatusColor = () => {
+    switch (status) {
+      case "connected":
+        return "bg-green-500 hover:bg-green-600"
+      case "invalid":
+        return "bg-orange-500 hover:bg-orange-600"
+      case "disconnected":
+        return "bg-red-500 hover:bg-red-600"
+      default:
+        return "bg-gray-500 hover:bg-gray-600"
+    }
+  }
+
   return (
-    <div className="flex items-center gap-2">
-      <Database className="h-4 w-4" />
-      <Badge variant={dbStatus === "connected" ? "default" : "secondary"}>
-        {dbStatus === "checking"
-          ? "Prüfe Datenbank..."
-          : dbStatus === "connected"
-            ? "Datenbank verbunden"
-            : "Lokaler Modus"}
-      </Badge>
-    </div>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Badge className={`${getStatusColor()} cursor-help`}>
+            {status === "connected" ? <Database className="h-3 w-3 mr-1" /> : <AlertCircle className="h-3 w-3 mr-1" />}
+            {status === "connected" ? "Live" : status === "invalid" ? "Ungültig" : "Offline"}
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p>{message}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   )
 }
