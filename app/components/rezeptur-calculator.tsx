@@ -1,10 +1,16 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { calculateRecipe, autoOptimizeRecipe, calculateTotalPercentage, convertToPercentages } from "@/lib/calculator"
+import {
+  calculateRecipe,
+  autoOptimizeRecipe,
+  calculateTotalPercentage,
+  convertToPercentages,
+  convertGramsToPercentageDisplay,
+} from "@/lib/calculator"
 import { v4 as uuidv4 } from "uuid"
 import type { Recipe } from "@/types/recipe"
-import { AlertCircle, Zap, Percent, Calculator } from "lucide-react"
+import { AlertCircle, Zap, Percent, Calculator, ArrowRightLeft } from "lucide-react"
 import { IngredientInput } from "./ingredient-input"
 
 const RezepturCalculator = () => {
@@ -18,6 +24,7 @@ const RezepturCalculator = () => {
   const [isEditing, setIsEditing] = useState(false)
   const [isPercentageMode, setIsPercentageMode] = useState(false)
   const [showOptimizationAlert, setShowOptimizationAlert] = useState(false)
+  const [showPercentageConversion, setShowPercentageConversion] = useState(false)
 
   const productCategories = [
     "Ergänzungsfuttermittel für Hunde",
@@ -165,6 +172,10 @@ const RezepturCalculator = () => {
     setIsPercentageMode(!isPercentageMode)
   }
 
+  const handleShowPercentageConversion = () => {
+    setShowPercentageConversion(!showPercentageConversion)
+  }
+
   const getTotalPercentage = () => {
     return calculateTotalPercentage(ingredients)
   }
@@ -213,6 +224,9 @@ Analytische Bestandteile:
 Feuchtigkeit 20,0 %, Rohprotein 15,0 %, Rohasche 7,5 %, Rohfett 3,0 %, Rohfaser 2,5 %.`
   }
 
+  // Berechne Prozent-Umrechnung für Gramm-Eingaben
+  const percentageConversion = convertGramsToPercentageDisplay(ingredients)
+
   return (
     <div className="container mx-auto p-6 max-w-4xl">
       <div className="bg-white rounded-lg shadow-lg p-6">
@@ -241,6 +255,18 @@ Feuchtigkeit 20,0 %, Rohprotein 15,0 %, Rohasche 7,5 %, Rohfett 3,0 %, Rohfaser 
                 Prozent (%)
               </button>
             </div>
+
+            {!isPercentageMode && (
+              <button
+                onClick={handleShowPercentageConversion}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
+                  showPercentageConversion ? "bg-blue-500 text-white" : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                }`}
+              >
+                <ArrowRightLeft className="h-4 w-4" />
+                In % umrechnen
+              </button>
+            )}
 
             <button
               onClick={handleAutoOptimize}
@@ -272,6 +298,37 @@ Feuchtigkeit 20,0 %, Rohprotein 15,0 %, Rohasche 7,5 %, Rohfett 3,0 %, Rohfaser 
               Geben Sie die Anteile in Prozent ein. Die Summe sollte 100% ergeben. Nutzen Sie die Auto-Optimierung, um
               automatisch auf 100% zu kommen.
             </p>
+          </div>
+        )}
+
+        {!isPercentageMode && showPercentageConversion && percentageConversion.totalGrams > 0 && (
+          <div className="mb-4 p-4 bg-orange-50 border border-orange-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-3">
+              <ArrowRightLeft className="h-5 w-5 text-orange-600" />
+              <span className="font-medium text-orange-800">Prozent-Umrechnung</span>
+              <span className="text-sm text-orange-600">
+                (Basierend auf {percentageConversion.totalGrams}g Gesamtmenge)
+              </span>
+            </div>
+            <div className="grid gap-2">
+              {percentageConversion.percentage
+                .filter((ing) => ing.name.trim() !== "" && ing.quantity > 0)
+                .map((ingredient) => (
+                  <div
+                    key={ingredient.id}
+                    className="flex justify-between items-center py-2 px-3 bg-white rounded border"
+                  >
+                    <span className="font-medium text-gray-700">{ingredient.name}</span>
+                    <span className="text-orange-700 font-bold">{ingredient.quantity}%</span>
+                  </div>
+                ))}
+            </div>
+            <div className="mt-3 pt-3 border-t border-orange-200">
+              <div className="flex justify-between items-center text-sm font-medium text-orange-800">
+                <span>Gesamt:</span>
+                <span>100%</span>
+              </div>
+            </div>
           </div>
         )}
 

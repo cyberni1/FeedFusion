@@ -123,6 +123,48 @@ export function convertToPercentages(ingredients: Ingredient[]): Ingredient[] {
 }
 
 /**
+ * Neue Funktion: Konvertiert Gramm-Eingaben zu Prozent-Anzeige
+ * Behält die ursprünglichen Gramm-Werte bei, berechnet aber Prozent-Anteile
+ */
+export function convertGramsToPercentageDisplay(ingredients: Ingredient[]): {
+  original: Ingredient[]
+  percentage: Ingredient[]
+  totalGrams: number
+} {
+  // Filtere nur Zutaten mit Gramm-Einheit und gültigen Mengen
+  const gramIngredients = ingredients.filter((ing) => ing.unit === "g" && ing.quantity > 0 && ing.name.trim() !== "")
+
+  const totalGrams = gramIngredients.reduce((sum, ing) => sum + ing.quantity, 0)
+
+  if (totalGrams === 0) {
+    return {
+      original: ingredients,
+      percentage: ingredients,
+      totalGrams: 0,
+    }
+  }
+
+  // Berechne Prozent-Anteile
+  const percentageIngredients = ingredients.map((ingredient) => {
+    if (ingredient.unit === "g" && ingredient.quantity > 0 && ingredient.name.trim() !== "") {
+      const percentage = Math.round((ingredient.quantity / totalGrams) * 100 * 100) / 100
+      return {
+        ...ingredient,
+        quantity: percentage,
+        unit: "%",
+      }
+    }
+    return ingredient
+  })
+
+  return {
+    original: ingredients,
+    percentage: percentageIngredients,
+    totalGrams: totalGrams,
+  }
+}
+
+/**
  * Rohstoff-Datenbank für Ergänzungsfuttermittel
  */
 export const rawMaterialsDatabase = [
