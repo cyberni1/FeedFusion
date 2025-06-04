@@ -1,6 +1,7 @@
 export interface Recipe {
   id: string
   name: string
+  productCategory?: string
   ingredients: {
     id: string
     name: string

@@ -5,17 +5,26 @@ import { calculateRecipe, autoOptimizeRecipe, calculateTotalPercentage, convertT
 import { v4 as uuidv4 } from "uuid"
 import type { Recipe } from "@/types/recipe"
 import { AlertCircle, Zap, Percent, Calculator } from "lucide-react"
+import { IngredientInput } from "./ingredient-input"
 
 const RezepturCalculator = () => {
   const [ingredients, setIngredients] = useState([{ id: uuidv4(), name: "", quantity: 0, unit: "g" }])
   const [targetQuantity, setTargetQuantity] = useState(100)
   const [recipeName, setRecipeName] = useState("")
+  const [productCategory, setProductCategory] = useState("Ergänzungsfuttermittel für Hunde")
   const [calculatedRecipe, setCalculatedRecipe] = useState<Recipe | null>(null)
   const [savedRecipes, setSavedRecipes] = useState<Recipe[]>([])
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
   const [isPercentageMode, setIsPercentageMode] = useState(false)
   const [showOptimizationAlert, setShowOptimizationAlert] = useState(false)
+
+  const productCategories = [
+    "Ergänzungsfuttermittel für Hunde",
+    "Ergänzungsfuttermittel für Katzen",
+    "Kosmetischer Artikel für Hunde",
+    "Kosmetischer Artikel für Katzen",
+  ]
 
   useEffect(() => {
     loadSavedRecipes()
@@ -38,7 +47,7 @@ const RezepturCalculator = () => {
   }
 
   const addIngredient = () => {
-    setIngredients([...ingredients, { id: uuidv4(), name: "", quantity: 0, unit: "g" }])
+    setIngredients([...ingredients, { id: uuidv4(), name: "", quantity: 0, unit: isPercentageMode ? "%" : "g" }])
   }
 
   const removeIngredient = (id: string) => {
@@ -47,7 +56,12 @@ const RezepturCalculator = () => {
 
   const handleCalculate = () => {
     const recipe = calculateRecipe(ingredients, targetQuantity, recipeName)
-    setCalculatedRecipe(recipe)
+    // Füge Produktkategorie zur Rezeptur hinzu
+    const recipeWithCategory = {
+      ...recipe,
+      productCategory: productCategory,
+    }
+    setCalculatedRecipe(recipeWithCategory)
   }
 
   const handleSaveRecipe = async () => {
@@ -75,6 +89,7 @@ const RezepturCalculator = () => {
       setRecipeName(recipe.name)
       setTargetQuantity(recipe.targetQuantity)
       setIngredients(recipe.ingredients)
+      setProductCategory(recipe.productCategory || "Ergänzungsfuttermittel für Hunde")
       setCalculatedRecipe(recipe)
       setSelectedRecipeId(id)
       setIsEditing(false)
@@ -89,11 +104,13 @@ const RezepturCalculator = () => {
     try {
       // Hier würden wir normalerweise die Rezeptur in der Datenbank aktualisieren
       // Für jetzt aktualisieren wir sie nur im lokalen State
-      setSavedRecipes(
-        savedRecipes.map((recipe) =>
-          recipe.id === selectedRecipeId ? { ...calculatedRecipe, id: selectedRecipeId } : recipe,
-        ),
-      )
+      const updatedRecipe = {
+        ...calculatedRecipe,
+        id: selectedRecipeId,
+        productCategory: productCategory,
+      }
+      setSavedRecipes(savedRecipes.map((recipe) => (recipe.id === selectedRecipeId ? updatedRecipe : recipe)))
+      setCalculatedRecipe(updatedRecipe)
       alert("Rezeptur aktualisiert!")
     } catch (error) {
       console.error("Failed to update recipe:", error)
@@ -111,6 +128,7 @@ const RezepturCalculator = () => {
       setCalculatedRecipe(null)
       setSelectedRecipeId(null)
       setRecipeName("")
+      setProductCategory("Ergänzungsfuttermittel für Hunde")
       setIngredients([{ id: uuidv4(), name: "", quantity: 0, unit: "g" }])
       alert("Rezeptur gelöscht!")
     } catch (error) {
@@ -132,12 +150,17 @@ const RezepturCalculator = () => {
       const scaledIngredients = ingredients.map((ingredient) => ({
         ...ingredient,
         quantity: Math.round((ingredient.quantity / 100) * targetQuantity * 100) / 100,
+        unit: "g",
       }))
       setIngredients(scaledIngredients)
     } else {
       // Von Gramm zu Prozent
       const percentageIngredients = convertToPercentages(ingredients)
-      setIngredients(percentageIngredients)
+      const updatedIngredients = percentageIngredients.map((ingredient) => ({
+        ...ingredient,
+        unit: "%",
+      }))
+      setIngredients(updatedIngredients)
     }
     setIsPercentageMode(!isPercentageMode)
   }
@@ -155,12 +178,6 @@ const RezepturCalculator = () => {
     return "text-yellow-600"
   }
 
-  const validatePercentages = () => {
-    if (!isPercentageMode) return true
-    const total = getTotalPercentage()
-    return total <= 100
-  }
-
   const getValidationMessage = () => {
     if (!isPercentageMode) return null
     const total = getTotalPercentage()
@@ -171,6 +188,29 @@ const RezepturCalculator = () => {
       return `Hinweis: Gesamtanteil beträgt ${total}% (${(100 - total).toFixed(1)}% fehlen noch)`
     }
     return "✓ Perfekt: Gesamtanteil beträgt genau 100%"
+  }
+
+  const generateDeclarationText = () => {
+    if (!calculatedRecipe) return ""
+
+    // Sortiere Zutaten nach Menge (absteigend)
+    const sortedIngredients = calculatedRecipe.ingredients
+      .sort((a, b) => b.quantity - a.quantity)
+      .map((ing) => ing.name)
+      .join(", ")
+
+    return `${calculatedRecipe.name}
+
+${calculatedRecipe.productCategory || productCategory}
+
+Zusammensetzung:
+${sortedIngredients}
+
+Zusatzstoffe pro kg:
+[Hier Zusatzstoffe eintragen]
+
+Analytische Bestandteile:
+Feuchtigkeit 20,0 %, Rohprotein 15,0 %, Rohasche 7,5 %, Rohfett 3,0 %, Rohfaser 2,5 %.`
   }
 
   return (
@@ -216,7 +256,8 @@ const RezepturCalculator = () => {
           <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
             <AlertCircle className="h-5 w-5 text-green-600" />
             <span className="text-green-800">
-              Rezeptur wurde automatisch auf {isPercentageMode ? "100%" : `${targetQuantity}g`} optimiert!
+              Die Zutat mit dem höchsten Anteil wurde automatisch angepasst, um auf{" "}
+              {isPercentageMode ? "100%" : `${targetQuantity}g`} zu kommen!
             </span>
           </div>
         )}
@@ -234,7 +275,7 @@ const RezepturCalculator = () => {
           </div>
         )}
 
-        <div className="grid md:grid-cols-2 gap-6 mb-6">
+        <div className="grid md:grid-cols-3 gap-6 mb-6">
           <div>
             <label htmlFor="recipeName" className="block text-gray-700 text-sm font-bold mb-2">
               Rezeptur Name:
@@ -245,8 +286,26 @@ const RezepturCalculator = () => {
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               value={recipeName}
               onChange={(e) => setRecipeName(e.target.value)}
-              placeholder="z.B. Schweinefutter Premium"
+              placeholder="z.B. Gelenk-Vital Snacks"
             />
+          </div>
+
+          <div>
+            <label htmlFor="productCategory" className="block text-gray-700 text-sm font-bold mb-2">
+              Produktkategorie:
+            </label>
+            <select
+              id="productCategory"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              value={productCategory}
+              onChange={(e) => setProductCategory(e.target.value)}
+            >
+              {productCategories.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
           </div>
 
           {!isPercentageMode && (
@@ -293,12 +352,11 @@ const RezepturCalculator = () => {
             {ingredients.map((ingredient, index) => (
               <div key={ingredient.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                 <div className="text-sm font-medium text-gray-500 w-8">{index + 1}.</div>
-                <input
-                  type="text"
-                  placeholder="Zutat eingeben..."
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                <IngredientInput
                   value={ingredient.name}
-                  onChange={(e) => handleIngredientChange(ingredient.id, "name", e.target.value)}
+                  onChange={(value) => handleIngredientChange(ingredient.id, "name", value)}
+                  placeholder="Zutat eingeben oder auswählen..."
+                  className="flex-1"
                 />
                 <input
                   type="number"
@@ -360,28 +418,50 @@ const RezepturCalculator = () => {
         </div>
 
         {calculatedRecipe && (
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-            <h2 className="text-xl font-semibold mb-4 text-blue-800">Berechnete Rezeptur:</h2>
-            <div className="grid gap-2">
-              {calculatedRecipe.ingredients.map((ingredient) => (
-                <div
-                  key={ingredient.id}
-                  className="flex justify-between items-center py-2 border-b border-blue-200 last:border-b-0"
-                >
-                  <span className="font-medium">{ingredient.name}</span>
-                  <span className="text-blue-700 font-bold">
-                    {ingredient.quantity} {ingredient.unit}
+          <div className="space-y-6">
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
+              <h2 className="text-xl font-semibold mb-4 text-blue-800">Berechnete Rezeptur:</h2>
+              <div className="grid gap-2">
+                {calculatedRecipe.ingredients.map((ingredient) => (
+                  <div
+                    key={ingredient.id}
+                    className="flex justify-between items-center py-2 border-b border-blue-200 last:border-b-0"
+                  >
+                    <span className="font-medium">{ingredient.name}</span>
+                    <span className="text-blue-700 font-bold">
+                      {ingredient.quantity} {ingredient.unit}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 pt-4 border-t border-blue-200">
+                <div className="flex justify-between items-center text-lg font-bold text-blue-800">
+                  <span>Gesamtmenge:</span>
+                  <span>
+                    {calculatedRecipe.targetQuantity} {isPercentageMode ? "%" : "g"}
                   </span>
                 </div>
-              ))}
-            </div>
-            <div className="mt-4 pt-4 border-t border-blue-200">
-              <div className="flex justify-between items-center text-lg font-bold text-blue-800">
-                <span>Gesamtmenge:</span>
-                <span>
-                  {calculatedRecipe.targetQuantity} {isPercentageMode ? "%" : "g"}
-                </span>
+                <div className="flex justify-between items-center text-sm text-blue-600 mt-1">
+                  <span>Kategorie:</span>
+                  <span>{calculatedRecipe.productCategory || productCategory}</span>
+                </div>
               </div>
+            </div>
+
+            <div className="bg-green-50 border border-green-200 rounded-lg p-6">
+              <h3 className="text-lg font-semibold mb-4 text-green-800">Deklarationstext:</h3>
+              <div className="bg-white border rounded-lg p-4">
+                <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono">{generateDeclarationText()}</pre>
+              </div>
+              <button
+                className="mt-4 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm transition-colors"
+                onClick={() => {
+                  navigator.clipboard.writeText(generateDeclarationText())
+                  alert("Deklarationstext wurde in die Zwischenablage kopiert!")
+                }}
+              >
+                Text kopieren
+              </button>
             </div>
           </div>
         )}
@@ -392,12 +472,17 @@ const RezepturCalculator = () => {
             <div className="grid gap-2">
               {savedRecipes.map((recipe) => (
                 <div key={recipe.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <button
-                    className="flex-1 text-left font-medium text-gray-800 hover:text-blue-600 transition-colors"
-                    onClick={() => handleLoadRecipe(recipe.id)}
-                  >
-                    {recipe.name}
-                  </button>
+                  <div className="flex-1">
+                    <button
+                      className="text-left font-medium text-gray-800 hover:text-blue-600 transition-colors"
+                      onClick={() => handleLoadRecipe(recipe.id)}
+                    >
+                      {recipe.name}
+                    </button>
+                    <div className="text-sm text-gray-500">
+                      {recipe.productCategory || "Ergänzungsfuttermittel für Hunde"}
+                    </div>
+                  </div>
                   {selectedRecipeId === recipe.id && (
                     <div className="flex gap-2">
                       <button

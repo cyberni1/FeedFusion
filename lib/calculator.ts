@@ -61,7 +61,7 @@ export function calculateNutrition(recipe: Recipe, nutritionData: Record<string,
 }
 
 /**
- * Auto-Optimierung: Passt die Zutat mit dem höchsten Anteil an, um auf 100% zu kommen
+ * Verbesserte Auto-Optimierung: Passt NUR die Zutat mit dem höchsten Anteil an
  */
 export function autoOptimizeRecipe(ingredients: Ingredient[], targetQuantity = 100): Ingredient[] {
   // Filtere leere Zutaten heraus
@@ -74,12 +74,12 @@ export function autoOptimizeRecipe(ingredients: Ingredient[], targetQuantity = 1
   // Berechne die aktuelle Gesamtmenge
   const currentTotal = validIngredients.reduce((sum, ing) => sum + ing.quantity, 0)
 
-  // Wenn bereits bei 100%, keine Änderung nötig
+  // Wenn bereits bei Zielwert, keine Änderung nötig
   if (Math.abs(currentTotal - targetQuantity) < 0.01) {
     return ingredients
   }
 
-  // Finde die Zutat mit dem höchsten Anteil
+  // Finde die Zutat mit dem höchsten Anteil (nur unter den gültigen Zutaten)
   const maxIngredient = validIngredients.reduce((max, current) => (current.quantity > max.quantity ? current : max))
 
   // Berechne die benötigte Anpassung
@@ -120,4 +120,86 @@ export function convertToPercentages(ingredients: Ingredient[]): Ingredient[] {
     ...ingredient,
     quantity: Math.round((ingredient.quantity / total) * 100 * 100) / 100,
   }))
+}
+
+/**
+ * Rohstoff-Datenbank für Ergänzungsfuttermittel
+ */
+export const rawMaterialsDatabase = [
+  // Proteine
+  { id: "1", name: "Lammprotein (getrocknet)", category: "Proteine" },
+  { id: "2", name: "Hühnerprotein (getrocknet)", category: "Proteine" },
+  { id: "3", name: "Fischprotein (getrocknet)", category: "Proteine" },
+  { id: "4", name: "Kollagenhydrolisat", category: "Proteine" },
+  { id: "5", name: "Hefehydrolisat", category: "Proteine" },
+
+  // Kohlenhydrate
+  { id: "6", name: "Süßkartoffel (getrocknet)", category: "Kohlenhydrate" },
+  { id: "7", name: "Kartoffel (getrocknet)", category: "Kohlenhydrate" },
+  { id: "8", name: "Reis (getrocknet)", category: "Kohlenhydrate" },
+  { id: "9", name: "Hafer (getrocknet)", category: "Kohlenhydrate" },
+
+  // Wirkstoffe Gelenke
+  { id: "10", name: "Glucosamin", category: "Wirkstoffe" },
+  { id: "11", name: "Chondroitin", category: "Wirkstoffe" },
+  { id: "12", name: "Methylsulfonylmethan (MSM)", category: "Wirkstoffe" },
+  { id: "13", name: "Hyaluronsäure", category: "Wirkstoffe" },
+
+  // Kräuter & Pflanzen
+  { id: "14", name: "Kurkuma (getrocknet)", category: "Kräuter" },
+  { id: "15", name: "Weidenrinde", category: "Kräuter" },
+  { id: "16", name: "Teufelskralle", category: "Kräuter" },
+  { id: "17", name: "Ingwer (getrocknet)", category: "Kräuter" },
+  { id: "18", name: "Grünlippmuschel", category: "Kräuter" },
+  { id: "19", name: "Hanfmehl", category: "Kräuter" },
+
+  // Vitamine & Mineralien
+  { id: "20", name: "Calciumcarbonat", category: "Mineralien" },
+  { id: "21", name: "Magnesiumoxid", category: "Mineralien" },
+  { id: "22", name: "Zinkoxid", category: "Mineralien" },
+  { id: "23", name: "Vitamin E", category: "Vitamine" },
+  { id: "24", name: "Vitamin C", category: "Vitamine" },
+  { id: "25", name: "Biotin", category: "Vitamine" },
+
+  // Träger & Bindemittel
+  { id: "26", name: "Pflanzliches Glycerin", category: "Träger" },
+  { id: "27", name: "Mikrokristalline Cellulose", category: "Träger" },
+  { id: "28", name: "Magnesiumstearat", category: "Träger" },
+  { id: "29", name: "Siliciumdioxid", category: "Träger" },
+
+  // Darmgesundheit
+  { id: "30", name: "Flohsamenschalen", category: "Darmgesundheit" },
+  { id: "31", name: "Inulin", category: "Darmgesundheit" },
+  { id: "32", name: "Lactobacillus acidophilus", category: "Probiotika" },
+  { id: "33", name: "Bifidobacterium bifidum", category: "Probiotika" },
+
+  // Fellgesundheit
+  { id: "34", name: "Omega-3-Fettsäuren", category: "Fellgesundheit" },
+  { id: "35", name: "Lachsöl", category: "Fellgesundheit" },
+  { id: "36", name: "Leinsamenöl", category: "Fellgesundheit" },
+  { id: "37", name: "Bierhefe", category: "Fellgesundheit" },
+]
+
+/**
+ * Filtert Rohstoffe nach Kategorie
+ */
+export function getRawMaterialsByCategory(category?: string) {
+  if (!category) return rawMaterialsDatabase
+  return rawMaterialsDatabase.filter((material) => material.category === category)
+}
+
+/**
+ * Sucht Rohstoffe nach Name
+ */
+export function searchRawMaterials(searchTerm: string) {
+  if (!searchTerm) return rawMaterialsDatabase
+  return rawMaterialsDatabase.filter((material) => material.name.toLowerCase().includes(searchTerm.toLowerCase()))
+}
+
+/**
+ * Gibt alle verfügbaren Kategorien zurück
+ */
+export function getRawMaterialCategories() {
+  const categories = [...new Set(rawMaterialsDatabase.map((material) => material.category))]
+  return categories.sort()
 }
