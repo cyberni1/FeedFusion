@@ -1,17 +1,17 @@
 "use server"
 
-import { getIngredients, getRecipes, getIngredientsCount } from "../../lib/database"
+import { getIngredients, getRecipes } from "../lib/upstash"
 
 export async function getDashboardStats() {
   try {
-    const [recipes, ingredientCount] = await Promise.all([getRecipes(), getIngredientsCount()])
+    const [ingredients, recipes] = await Promise.all([getIngredients(), getRecipes()])
 
     return {
       activeRecipes: recipes.length,
-      totalIngredients: ingredientCount,
-      totalDeclarations: 0, // Wird später implementiert
-      pendingAnalyses: 0, // Wird später implementiert
-      recipeGrowth: 0, // Wird später implementiert
+      totalIngredients: ingredients.length,
+      totalDeclarations: 0,
+      pendingAnalyses: 0,
+      recipeGrowth: 0,
     }
   } catch (error) {
     console.error("Fehler beim Laden der Dashboard-Statistiken:", error)
@@ -27,7 +27,7 @@ export async function getDashboardStats() {
 
 export async function getRecentActivity() {
   try {
-    const [recipes, ingredients] = await Promise.all([getRecipes(), getIngredients()])
+    const [ingredients, recipes] = await Promise.all([getIngredients(), getRecipes()])
 
     return {
       recentRecipes: recipes.slice(0, 5).map((recipe) => ({

@@ -1,5 +1,9 @@
-import StammdatenManager from "../components/stammdaten-manager"
+import DatabaseStammdatenManager from "@/app/components/database-stammdaten-manager"
 
 export default function StammdatenPage() {
-  return <StammdatenManager />
+  return (
+    <div className="container mx-auto py-6">
+      <DatabaseStammdatenManager />
+    </div>
+  )
 }

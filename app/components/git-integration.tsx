@@ -1,29 +1,27 @@
 "use client"
 
 import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Progress } from "@/components/ui/progress"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
+  Github,
   GitBranch,
   GitCommit,
-  GitPullRequest,
-  Github,
   GitMerge,
-  Save,
-  RefreshCw,
-  Upload,
-  Download,
-  Settings,
-  Plus,
+  GitPullRequest,
   Clock,
   User,
   FileText,
+  Plus,
+  Eye,
+  Download,
+  Upload,
+  Settings,
+  Shield,
+  Activity,
 } from "lucide-react"
 
 interface Commit {
@@ -31,518 +29,436 @@ interface Commit {
   message: string
   author: string
   date: string
-  files: number
-  additions: number
-  deletions: number
+  branch: string
+  files: string[]
+  type: "recipe" | "ingredient" | "declaration"
 }
 
 interface Branch {
   name: string
-  isActive: boolean
   lastCommit: string
-  lastCommitDate: string
   author: string
-  status: "ahead" | "behind" | "synced" | "diverged"
+  status: "active" | "merged" | "draft"
 }
 
 export default function GitIntegration() {
-  const [repoUrl, setRepoUrl] = useState("https://github.com/ehmer-consulting/feedfusion.git")
-  const [repoConnected, setRepoConnected] = useState(true)
+  const [selectedBranch, setSelectedBranch] = useState("main")
   const [commitMessage, setCommitMessage] = useState("")
-  const [syncProgress, setSyncProgress] = useState(0)
-  const [isSyncing, setIsSyncing] = useState(false)
-  const [selectedFiles, setSelectedFiles] = useState<string[]>([
-    "rezepturen/premium-hundefutter-adult.json",
-    "rezepturen/senior-hundefutter-light.json",
-    "rohstoffe/huhnerfleischmehl.json",
-  ])
 
-  const [commits] = useState<Commit[]>([
+  const commits: Commit[] = [
     {
       id: "a1b2c3d",
-      message: "Neue Rezeptur: Katzenfutter Indoor hinzugefügt",
+      message: "Neue Premium Adult Rezeptur hinzugefügt",
       author: "B.Ehmer",
-      date: "2024-01-16 14:32",
-      files: 2,
-      additions: 124,
-      deletions: 0,
+      date: "2024-01-15 14:30",
+      branch: "main",
+      files: ["recipes/premium-adult.json", "declarations/premium-adult-decl.pdf"],
+      type: "recipe",
     },
     {
       id: "e4f5g6h",
-      message: "Rohstoff Lachsöl aktualisiert",
+      message: "Hühnerfleischmehl Nährwerte aktualisiert",
       author: "B.Ehmer",
-      date: "2024-01-15 09:45",
-      files: 1,
-      additions: 8,
-      deletions: 5,
+      date: "2024-01-15 10:15",
+      branch: "main",
+      files: ["ingredients/chicken-meal.json"],
+      type: "ingredient",
     },
     {
       id: "i7j8k9l",
-      message: "Rezeptur Senior Hundefutter optimiert",
+      message: "Senior Light Deklaration EU-konform gemacht",
       author: "B.Ehmer",
-      date: "2024-01-14 16:20",
-      files: 3,
-      additions: 45,
-      deletions: 28,
+      date: "2024-01-14 16:45",
+      branch: "compliance-update",
+      files: ["declarations/senior-light-decl.pdf", "templates/eu-template.json"],
+      type: "declaration",
     },
     {
-      id: "m1n2o3p",
-      message: "Initiale Datenbank mit Grundrezepturen",
+      id: "m0n1o2p",
+      message: "Bio-Reis Rohstoff hinzugefügt",
       author: "B.Ehmer",
-      date: "2024-01-10 11:15",
-      files: 12,
-      additions: 1240,
-      deletions: 0,
+      date: "2024-01-14 09:20",
+      branch: "main",
+      files: ["ingredients/bio-rice.json"],
+      type: "ingredient",
     },
-  ])
+  ]
 
-  const [branches] = useState<Branch[]>([
+  const branches: Branch[] = [
     {
       name: "main",
-      isActive: true,
       lastCommit: "a1b2c3d",
-      lastCommitDate: "2024-01-16 14:32",
       author: "B.Ehmer",
-      status: "synced",
+      status: "active",
     },
     {
-      name: "entwicklung/neue-rezepturen",
-      isActive: false,
-      lastCommit: "q4r5s6t",
-      lastCommitDate: "2024-01-16 10:15",
+      name: "compliance-update",
+      lastCommit: "i7j8k9l",
       author: "B.Ehmer",
-      status: "ahead",
+      status: "active",
     },
     {
-      name: "optimierung/protein-werte",
-      isActive: false,
-      lastCommit: "u7v8w9x",
-      lastCommitDate: "2024-01-15 15:40",
+      name: "cost-optimization",
+      lastCommit: "q3r4s5t",
       author: "B.Ehmer",
-      status: "behind",
-    },
-  ])
-
-  const [changedFiles] = useState([
-    {
-      path: "rezepturen/welpenfutter-premium.json",
-      status: "modified",
-      additions: 12,
-      deletions: 5,
+      status: "draft",
     },
     {
-      path: "rohstoffe/bio-lammfleischmehl.json",
-      status: "new",
-      additions: 45,
-      deletions: 0,
+      name: "feature/new-vitamins",
+      lastCommit: "u6v7w8x",
+      author: "B.Ehmer",
+      status: "merged",
     },
-    {
-      path: "deklarationen/premium-hundefutter-adult.json",
-      status: "modified",
-      additions: 3,
-      deletions: 2,
-    },
-  ])
+  ]
 
-  const handleCommit = () => {
-    if (!commitMessage) {
-      alert("Bitte geben Sie eine Commit-Nachricht ein")
-      return
-    }
+  const pendingChanges = [
+    { file: "recipes/puppy-starter.json", status: "modified", type: "recipe" },
+    { file: "ingredients/salmon-oil.json", status: "added", type: "ingredient" },
+    { file: "declarations/puppy-starter-decl.pdf", status: "modified", type: "declaration" },
+  ]
 
-    setIsSyncing(true)
-    setSyncProgress(0)
-
-    // Simulate commit process
-    const interval = setInterval(() => {
-      setSyncProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval)
-          setIsSyncing(false)
-          setCommitMessage("")
-          alert("Änderungen erfolgreich committet!")
-          return 100
-        }
-        return prev + 10
-      })
-    }, 200)
-  }
-
-  const handleSync = () => {
-    setIsSyncing(true)
-    setSyncProgress(0)
-
-    // Simulate sync process
-    const interval = setInterval(() => {
-      setSyncProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval)
-          setIsSyncing(false)
-          alert("Repository erfolgreich synchronisiert!")
-          return 100
-        }
-        return prev + 5
-      })
-    }, 150)
-  }
-
-  const toggleFileSelection = (path: string) => {
-    if (selectedFiles.includes(path)) {
-      setSelectedFiles(selectedFiles.filter((file) => file !== path))
-    } else {
-      setSelectedFiles([...selectedFiles, path])
-    }
-  }
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "ahead":
-        return <Badge variant="default">Voraus</Badge>
-      case "behind":
-        return <Badge variant="secondary">Zurück</Badge>
-      case "synced":
-        return <Badge variant="outline">Synchronisiert</Badge>
-      case "diverged":
-        return <Badge variant="destructive">Divergiert</Badge>
+  const getCommitTypeIcon = (type: string) => {
+    switch (type) {
+      case "recipe":
+        return <FileText className="h-4 w-4 text-green-500" />
+      case "ingredient":
+        return <Plus className="h-4 w-4 text-blue-500" />
+      case "declaration":
+        return <Shield className="h-4 w-4 text-purple-500" />
       default:
-        return null
+        return <GitCommit className="h-4 w-4" />
     }
   }
 
-  const getFileStatusBadge = (status: string) => {
+  const getBranchStatusColor = (status: string) => {
     switch (status) {
+      case "active":
+        return "bg-green-100 text-green-800"
+      case "merged":
+        return "bg-gray-100 text-gray-800"
+      case "draft":
+        return "bg-yellow-100 text-yellow-800"
+      default:
+        return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const getFileStatusColor = (status: string) => {
+    switch (status) {
+      case "added":
+        return "text-green-600"
       case "modified":
-        return <Badge variant="secondary">Geändert</Badge>
-      case "new":
-        return <Badge variant="default">Neu</Badge>
+        return "text-yellow-600"
       case "deleted":
-        return <Badge variant="destructive">Gelöscht</Badge>
+        return "text-red-600"
       default:
-        return null
+        return "text-gray-600"
     }
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-3xl font-bold">Git-Integration</h2>
-          <p className="text-muted-foreground">Versionskontrolle und Zusammenarbeit für Ihre Futtermitteldaten</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleSync} disabled={isSyncing}>
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Synchronisieren
-          </Button>
-          <Button variant="outline">
-            <Settings className="h-4 w-4 mr-2" />
-            Einstellungen
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Repository Status */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Github className="h-5 w-5" />
-              Repository Status
-            </CardTitle>
-            <CardDescription>{repoConnected ? "Verbunden mit Git-Repository" : "Nicht verbunden"}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center gap-4">
-              <div className="flex-1">
-                <Label htmlFor="repoUrl">Repository URL</Label>
-                <Input
-                  id="repoUrl"
-                  value={repoUrl}
-                  onChange={(e) => setRepoUrl(e.target.value)}
-                  disabled={repoConnected}
-                />
-              </div>
-              <div className="pt-6">
-                {repoConnected ? (
-                  <Button variant="outline" onClick={() => setRepoConnected(false)}>
-                    Trennen
-                  </Button>
-                ) : (
-                  <Button onClick={() => setRepoConnected(true)}>Verbinden</Button>
-                )}
-              </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Github className="h-5 w-5" />
+            Git-Integration
+            <Badge variant="default" className="bg-green-600 ml-auto">
+              Verbunden
+            </Badge>
+          </CardTitle>
+          <CardDescription>Versionskontrolle für Rezepturen, Rohstoffe und Deklarationen</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <GitBranch className="h-4 w-4" />
+              <span className="font-medium">Branch:</span>
+              <select
+                value={selectedBranch}
+                onChange={(e) => setSelectedBranch(e.target.value)}
+                className="border rounded px-2 py-1"
+              >
+                {branches.map((branch) => (
+                  <option key={branch.name} value={branch.name}>
+                    {branch.name}
+                  </option>
+                ))}
+              </select>
             </div>
-
-            {repoConnected && (
-              <>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <GitBranch className="h-4 w-4" />
-                    <span>Aktiver Branch:</span>
-                    <Badge variant="outline">main</Badge>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <GitCommit className="h-4 w-4" />
-                    <span>Letzter Commit:</span>
-                    <span className="text-sm font-mono">a1b2c3d</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4" />
-                    <span>Autor:</span>
-                    <span>B.Ehmer</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4" />
-                    <span>Datum:</span>
-                    <span>16.01.2024 14:32</span>
-                  </div>
-                </div>
-
-                {isSyncing && (
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span>{syncProgress < 100 ? "Synchronisiere..." : "Synchronisiert"}</span>
-                      <span>{syncProgress}%</span>
-                    </div>
-                    <Progress value={syncProgress} className="w-full" />
-                  </div>
-                )}
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Branches</CardTitle>
-            <CardDescription>Aktive Entwicklungszweige</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {branches.map((branch) => (
-              <div key={branch.name} className={`p-3 border rounded-lg ${branch.isActive ? "bg-muted/50" : ""}`}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <GitBranch className="h-4 w-4" />
-                    <span className="font-medium">{branch.name}</span>
-                    {branch.isActive && <Badge variant="secondary">Aktiv</Badge>}
-                  </div>
-                  {getStatusBadge(branch.status)}
-                </div>
-                <div className="text-xs text-muted-foreground mt-2">
-                  Letzter Commit: {branch.lastCommitDate} von {branch.author}
-                </div>
-              </div>
-            ))}
-            <Button variant="outline" className="w-full">
-              <Plus className="h-4 w-4 mr-2" />
-              Neuer Branch
+            <Button variant="outline" size="sm">
+              <GitPullRequest className="h-4 w-4 mr-2" />
+              Pull Request
             </Button>
-          </CardContent>
-        </Card>
-      </div>
+            <Button variant="outline" size="sm">
+              <GitMerge className="h-4 w-4 mr-2" />
+              Merge
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
-      <Tabs defaultValue="changes" className="space-y-6">
-        <TabsList>
+      <Tabs defaultValue="commits" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="commits">Commits</TabsTrigger>
+          <TabsTrigger value="branches">Branches</TabsTrigger>
           <TabsTrigger value="changes">Änderungen</TabsTrigger>
-          <TabsTrigger value="history">Verlauf</TabsTrigger>
-          <TabsTrigger value="sync">Synchronisation</TabsTrigger>
+          <TabsTrigger value="settings">Einstellungen</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="commits" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <GitCommit className="h-5 w-5" />
+                Commit-Historie
+              </CardTitle>
+              <CardDescription>Verlauf aller Änderungen an Rezepturen und Rohstoffen</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {commits.map((commit) => (
+                  <div key={commit.id} className="border rounded-lg p-4">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          {getCommitTypeIcon(commit.type)}
+                          <span className="font-medium">{commit.message}</span>
+                          <Badge variant="outline" className="text-xs">
+                            {commit.id}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-4 text-sm text-muted-foreground mb-2">
+                          <span className="flex items-center gap-1">
+                            <User className="h-3 w-3" />
+                            {commit.author}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {commit.date}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <GitBranch className="h-3 w-3" />
+                            {commit.branch}
+                          </span>
+                        </div>
+                        <div className="text-sm">
+                          <span className="text-muted-foreground">Geänderte Dateien: </span>
+                          {commit.files.map((file, index) => (
+                            <span key={index} className="text-blue-600">
+                              {file}
+                              {index < commit.files.length - 1 ? ", " : ""}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button variant="ghost" size="sm">
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm">
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="branches" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <GitBranch className="h-5 w-5" />
+                Branches
+              </CardTitle>
+              <CardDescription>Verwalten Sie verschiedene Entwicklungszweige</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {branches.map((branch) => (
+                  <div key={branch.name} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <GitBranch className="h-4 w-4" />
+                      <div>
+                        <div className="font-medium">{branch.name}</div>
+                        <div className="text-sm text-muted-foreground">
+                          Letzter Commit: {branch.lastCommit} von {branch.author}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge className={getBranchStatusColor(branch.status)}>
+                        {branch.status === "active" ? "Aktiv" : branch.status === "merged" ? "Gemergt" : "Entwurf"}
+                      </Badge>
+                      <Button variant="ghost" size="sm">
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4">
+                <Button>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Neuen Branch erstellen
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         <TabsContent value="changes" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <span>Ungespeicherte Änderungen</span>
-                <Badge variant="secondary">{changedFiles.length} Dateien</Badge>
+              <CardTitle className="flex items-center gap-2">
+                <Activity className="h-5 w-5" />
+                Ausstehende Änderungen
               </CardTitle>
-              <CardDescription>Änderungen seit dem letzten Commit</CardDescription>
+              <CardDescription>Nicht commitete Änderungen in Ihrem Arbeitsbereich</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {changedFiles.map((file) => (
-                  <div key={file.path} className="flex items-center justify-between p-3 border rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={selectedFiles.includes(file.path)}
-                        onChange={() => toggleFileSelection(file.path)}
-                        className="h-4 w-4"
-                      />
-                      <FileText className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-mono text-sm">{file.path}</span>
-                      {getFileStatusBadge(file.status)}
-                    </div>
-                    <div className="text-sm">
-                      <span className="text-green-600">+{file.additions}</span>
-                      <span className="mx-1">/</span>
-                      <span className="text-red-600">-{file.deletions}</span>
-                    </div>
-                  </div>
-                ))}
-
-                {changedFiles.length === 0 && (
-                  <div className="text-center py-6 text-muted-foreground">
-                    Keine ungespeicherten Änderungen vorhanden
-                  </div>
-                )}
-              </div>
-            </CardContent>
-            <CardFooter className="flex flex-col space-y-4">
-              <div className="w-full">
-                <Label htmlFor="commitMessage">Commit-Nachricht</Label>
-                <Input
-                  id="commitMessage"
-                  placeholder="Beschreiben Sie Ihre Änderungen..."
-                  value={commitMessage}
-                  onChange={(e) => setCommitMessage(e.target.value)}
-                />
-              </div>
-              <div className="flex gap-2 self-end">
-                <Button variant="outline">Verwerfen</Button>
-                <Button onClick={handleCommit} disabled={!commitMessage || selectedFiles.length === 0}>
-                  <Save className="h-4 w-4 mr-2" />
-                  Commit
-                </Button>
-              </div>
-            </CardFooter>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="history" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Commit-Verlauf</CardTitle>
-              <CardDescription>Historie aller Änderungen</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Commit</TableHead>
-                      <TableHead>Nachricht</TableHead>
-                      <TableHead>Autor</TableHead>
-                      <TableHead>Datum</TableHead>
-                      <TableHead>Dateien</TableHead>
-                      <TableHead>Änderungen</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {commits.map((commit) => (
-                      <TableRow key={commit.id}>
-                        <TableCell className="font-mono">{commit.id}</TableCell>
-                        <TableCell>{commit.message}</TableCell>
-                        <TableCell>{commit.author}</TableCell>
-                        <TableCell>{commit.date}</TableCell>
-                        <TableCell>{commit.files}</TableCell>
-                        <TableCell>
-                          <span className="text-green-600">+{commit.additions}</span>
-                          <span className="mx-1">/</span>
-                          <span className="text-red-600">-{commit.deletions}</span>
-                        </TableCell>
-                      </TableRow>
+            <CardContent className="space-y-4">
+              {pendingChanges.length > 0 ? (
+                <>
+                  <div className="space-y-2">
+                    {pendingChanges.map((change, index) => (
+                      <div key={index} className="flex items-center justify-between p-2 border rounded">
+                        <div className="flex items-center gap-2">
+                          {getCommitTypeIcon(change.type)}
+                          <span>{change.file}</span>
+                          <Badge variant="outline" className={getFileStatusColor(change.status)}>
+                            {change.status === "added"
+                              ? "Hinzugefügt"
+                              : change.status === "modified"
+                                ? "Geändert"
+                                : "Gelöscht"}
+                          </Badge>
+                        </div>
+                        <Button variant="ghost" size="sm">
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </div>
                     ))}
-                  </TableBody>
-                </Table>
-              </div>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t">
+                    <div>
+                      <label className="text-sm font-medium">Commit-Nachricht:</label>
+                      <Input
+                        placeholder="Beschreiben Sie Ihre Änderungen..."
+                        value={commitMessage}
+                        onChange={(e) => setCommitMessage(e.target.value)}
+                        className="mt-1"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <Button disabled={!commitMessage.trim()}>
+                        <GitCommit className="h-4 w-4 mr-2" />
+                        Commit erstellen
+                      </Button>
+                      <Button variant="outline">
+                        <Upload className="h-4 w-4 mr-2" />
+                        Push
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="text-center py-8">
+                  <GitCommit className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">Keine ausstehenden Änderungen</h3>
+                  <p className="text-muted-foreground">
+                    Ihr Arbeitsbereich ist sauber. Alle Änderungen wurden committed.
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
-        <TabsContent value="sync" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Upload className="h-5 w-5" />
-                  Push
-                </CardTitle>
-                <CardDescription>Änderungen zum Remote-Repository hochladen</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <GitBranch className="h-4 w-4" />
-                  <span>Branch:</span>
-                  <Badge variant="outline">main</Badge>
-                </div>
-                <div className="flex items-center gap-2">
-                  <GitCommit className="h-4 w-4" />
-                  <span>Lokale Commits:</span>
-                  <Badge variant="secondary">2 voraus</Badge>
-                </div>
-                <Button className="w-full">
-                  <Upload className="h-4 w-4 mr-2" />
-                  Push
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Download className="h-5 w-5" />
-                  Pull
-                </CardTitle>
-                <CardDescription>Änderungen vom Remote-Repository herunterladen</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <GitBranch className="h-4 w-4" />
-                  <span>Branch:</span>
-                  <Badge variant="outline">main</Badge>
-                </div>
-                <div className="flex items-center gap-2">
-                  <GitCommit className="h-4 w-4" />
-                  <span>Remote Commits:</span>
-                  <Badge variant="default">0 neu</Badge>
-                </div>
-                <Button className="w-full">
-                  <Download className="h-4 w-4 mr-2" />
-                  Pull
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-
+        <TabsContent value="settings" className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <GitPullRequest className="h-5 w-5" />
-                Pull Requests
+                <Settings className="h-5 w-5" />
+                Git-Einstellungen
               </CardTitle>
-              <CardDescription>Offene Änderungsanfragen</CardDescription>
+              <CardDescription>Konfigurieren Sie Ihre Git-Integration</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="p-3 border rounded-lg">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <GitPullRequest className="h-4 w-4" />
-                      <span className="font-medium">Neue Rezeptur: Katzenfutter Sensitiv</span>
-                      <Badge variant="outline">#12</Badge>
-                    </div>
-                    <Badge variant="secondary">Offen</Badge>
+            <CardContent className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-sm font-medium">Repository URL:</label>
+                    <Input value="https://github.com/feedfusion/recipes.git" className="mt-1" readOnly />
                   </div>
-                  <div className="text-xs text-muted-foreground mt-2">
-                    Erstellt am 16.01.2024 von B.Ehmer • 2 Commits • 3 geänderte Dateien
+                  <div>
+                    <label className="text-sm font-medium">Benutzername:</label>
+                    <Input value="B.Ehmer" className="mt-1" />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">E-Mail:</label>
+                    <Input value="b.ehmer@feedfusion.com" className="mt-1" />
                   </div>
                 </div>
 
-                <div className="p-3 border rounded-lg">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <GitMerge className="h-4 w-4" />
-                      <span className="font-medium">Optimierung der Protein-Werte</span>
-                      <Badge variant="outline">#11</Badge>
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-sm font-medium">Auto-Commit:</label>
+                    <div className="mt-1">
+                      <input type="checkbox" className="mr-2" />
+                      <span className="text-sm">Automatische Commits bei Änderungen</span>
                     </div>
-                    <Badge variant="default">Zusammengeführt</Badge>
                   </div>
-                  <div className="text-xs text-muted-foreground mt-2">
-                    Zusammengeführt am 15.01.2024 von B.Ehmer • 5 Commits • 8 geänderte Dateien
+                  <div>
+                    <label className="text-sm font-medium">Auto-Push:</label>
+                    <div className="mt-1">
+                      <input type="checkbox" className="mr-2" />
+                      <span className="text-sm">Automatischer Push nach Commit</span>
+                    </div>
                   </div>
+                  <div>
+                    <label className="text-sm font-medium">Backup-Intervall:</label>
+                    <select className="mt-1 border rounded px-2 py-1 w-full">
+                      <option>Täglich</option>
+                      <option>Wöchentlich</option>
+                      <option>Monatlich</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-4 border-t">
+                <Button>Einstellungen speichern</Button>
+                <Button variant="outline">Verbindung testen</Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Repository-Statistiken</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-blue-600">127</div>
+                  <p className="text-sm text-muted-foreground">Commits</p>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-green-600">4</div>
+                  <p className="text-sm text-muted-foreground">Branches</p>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-purple-600">23</div>
+                  <p className="text-sm text-muted-foreground">Dateien</p>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-orange-600">1</div>
+                  <p className="text-sm text-muted-foreground">Mitwirkende</p>
                 </div>
               </div>
             </CardContent>

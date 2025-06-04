@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { createIngredient, updateIngredient, deleteIngredient } from "@/lib/database"
+import { createIngredient, updateIngredient, deleteIngredient } from "../lib/upstash"
 
 export async function createIngredientAction(formData: FormData) {
   try {
@@ -47,7 +47,7 @@ export async function createIngredientAction(formData: FormData) {
   }
 }
 
-export async function updateIngredientAction(id: number, formData: FormData) {
+export async function updateIngredientAction(id: string, formData: FormData) {
   try {
     const name = formData.get("name") as string
     const type = formData.get("type") as string
@@ -90,7 +90,7 @@ export async function updateIngredientAction(id: number, formData: FormData) {
   }
 }
 
-export async function deleteIngredientAction(id: number) {
+export async function deleteIngredientAction(id: string) {
   try {
     await deleteIngredient(id)
     revalidatePath("/stammdaten")

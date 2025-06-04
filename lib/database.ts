@@ -1,24 +1,23 @@
-import { neon } from "@neondatabase/serverless"
+import { Redis } from "@upstash/redis"
 
-// Check if DATABASE_URL is available and valid
-const DATABASE_URL = process.env.DATABASE_URL
-const isValidDatabaseUrl = DATABASE_URL && DATABASE_URL.startsWith("postgresql://")
-
-// Initialize database connection only if URL is valid
-let sql: any = null
+// Initialize Upstash Redis
+let redis: Redis | null = null
 let isConnected = false
 
-if (isValidDatabaseUrl) {
-  try {
-    sql = neon(DATABASE_URL)
+try {
+  if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+    redis = new Redis({
+      url: process.env.KV_REST_API_URL,
+      token: process.env.KV_REST_API_TOKEN,
+    })
     isConnected = true
-    console.log("✅ Neon database connection initialized successfully")
-  } catch (error) {
-    console.error("❌ Failed to initialize database connection:", error)
-    isConnected = false
+    console.log("✅ Upstash Redis connection initialized successfully")
+  } else {
+    console.warn("⚠️ Upstash Redis environment variables not found")
   }
-} else {
-  console.warn("⚠️ DATABASE_URL is not set or invalid. Expected format: postgresql://...")
+} catch (error) {
+  console.error("❌ Failed to initialize Upstash Redis:", error)
+  isConnected = false
 }
 
 export interface Ingredient {
@@ -74,7 +73,7 @@ export interface Declaration {
   updated_at: string
 }
 
-// Sample data for when database is not available
+// Sample data
 const SAMPLE_INGREDIENTS: Ingredient[] = [
   {
     id: 1,
@@ -129,40 +128,63 @@ const SAMPLE_INGREDIENTS: Ingredient[] = [
   },
 ]
 
+// Database status check
+export function isDatabaseConnected(): boolean {
+  return isConnected && !!redis
+}
+
+export function getDatabaseStatus(): { available: boolean; message: string; isPreview: boolean } {
+  if (!process.env.KV_REST_API_URL || !process.env.KV_REST_API_TOKEN) {
+    return {
+      available: false,
+      message: "Upstash Redis Umgebungsvariablen nicht gesetzt",
+      isPreview: true,
+    }
+  }
+
+  if (!isConnected || !redis) {
+    return {
+      available: false,
+      message: "Upstash Redis Verbindung konnte nicht initialisiert werden",
+      isPreview: false,
+    }
+  }
+
+  return {
+    available: true,
+    message: "Upstash Redis verbunden",
+    isPreview: false,
+  }
+}
+
 // Ingredient functions
 export async function getIngredients(): Promise<Ingredient[]> {
-  if (!isConnected || !sql) {
-    console.log("Using sample data - database not connected")
+  if (!isConnected || !redis) {
+    console.log("Using sample data - Upstash Redis not connected")
     return SAMPLE_INGREDIENTS
   }
 
   try {
-    const result = await sql`
-      SELECT * FROM ingredients 
-      WHERE status = 'active' 
-      ORDER BY name ASC
-    `
-    console.log("Database query result:", result.length, "ingredients found")
-    return result as Ingredient[]
+    const ingredients = await redis.get("ingredients")
+    if (ingredients) {
+      return ingredients as Ingredient[]
+    }
+
+    // Seed sample data if none exists
+    await seedSampleData()
+    return SAMPLE_INGREDIENTS
   } catch (error) {
-    console.error("Database error:", error)
+    console.error("Upstash Redis error:", error)
     return SAMPLE_INGREDIENTS
   }
 }
 
 export async function getIngredientsCount(): Promise<number> {
-  if (!isConnected || !sql) {
-    return SAMPLE_INGREDIENTS.length
-  }
-
   try {
-    const result = await sql`
-      SELECT COUNT(*) as count FROM ingredients 
-      WHERE status = 'active'
-    `
-    return Number.parseInt(result[0].count)
+    const ingredients = await getIngredients()
+    return ingredients.filter((i) => i.status === "active").length
   } catch (error) {
-    console.error("Database error:", error)
+    console.error("Error getting ingredients count:", error)
     return SAMPLE_INGREDIENTS.length
   }
 }
@@ -170,150 +192,122 @@ export async function getIngredientsCount(): Promise<number> {
 export async function createIngredient(
   ingredient: Omit<Ingredient, "id" | "created_at" | "updated_at">,
 ): Promise<Ingredient> {
-  if (!isConnected || !sql) {
-    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
+  if (!isConnected || !redis) {
+    throw new Error("Upstash Redis nicht verfügbar - bitte Umgebungsvariablen konfigurieren")
   }
 
   try {
-    const result = await sql`
-      INSERT INTO ingredients (
-        name, category, type, protein, fat, fiber, ash, moisture, energy, price, supplier, status
-      ) VALUES (
-        ${ingredient.name}, ${ingredient.category}, ${ingredient.type}, 
-        ${ingredient.protein}, ${ingredient.fat}, ${ingredient.fiber}, 
-        ${ingredient.ash}, ${ingredient.moisture}, ${ingredient.energy}, 
-        ${ingredient.price}, ${ingredient.supplier}, ${ingredient.status}
-      )
-      RETURNING *
-    `
-    return result[0] as Ingredient
+    const ingredients = await getIngredients()
+    const newId = Math.max(...ingredients.map((i) => i.id), 0) + 1
+
+    const newIngredient: Ingredient = {
+      ...ingredient,
+      id: newId,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+
+    const updatedIngredients = [...ingredients, newIngredient]
+    await redis.set("ingredients", updatedIngredients)
+
+    return newIngredient
   } catch (error) {
-    console.error("Database error:", error)
+    console.error("Upstash Redis error:", error)
     throw error
   }
 }
 
 export async function updateIngredient(id: number, updates: Partial<Ingredient>): Promise<Ingredient> {
-  if (!isConnected || !sql) {
-    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
+  if (!isConnected || !redis) {
+    throw new Error("Upstash Redis nicht verfügbar - bitte Umgebungsvariablen konfigurieren")
   }
 
   try {
-    const result = await sql`
-      UPDATE ingredients 
-      SET 
-        name = COALESCE(${updates.name}, name),
-        category = COALESCE(${updates.category}, category),
-        type = COALESCE(${updates.type}, type),
-        protein = COALESCE(${updates.protein}, protein),
-        fat = COALESCE(${updates.fat}, fat),
-        fiber = COALESCE(${updates.fiber}, fiber),
-        ash = COALESCE(${updates.ash}, ash),
-        moisture = COALESCE(${updates.moisture}, moisture),
-        energy = COALESCE(${updates.energy}, energy),
-        price = COALESCE(${updates.price}, price),
-        supplier = COALESCE(${updates.supplier}, supplier),
-        status = COALESCE(${updates.status}, status),
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ${id}
-      RETURNING *
-    `
-    return result[0] as Ingredient
+    const ingredients = await getIngredients()
+    const index = ingredients.findIndex((i) => i.id === id)
+
+    if (index === -1) {
+      throw new Error("Ingredient not found")
+    }
+
+    const updatedIngredient = {
+      ...ingredients[index],
+      ...updates,
+      updated_at: new Date().toISOString(),
+    }
+
+    ingredients[index] = updatedIngredient
+    await redis.set("ingredients", ingredients)
+
+    return updatedIngredient
   } catch (error) {
-    console.error("Database error:", error)
+    console.error("Upstash Redis error:", error)
     throw error
   }
 }
 
 export async function deleteIngredient(id: number): Promise<void> {
-  if (!isConnected || !sql) {
-    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
+  if (!isConnected || !redis) {
+    throw new Error("Upstash Redis nicht verfügbar - bitte Umgebungsvariablen konfigurieren")
   }
 
   try {
-    await sql`DELETE FROM ingredients WHERE id = ${id}`
+    const ingredients = await getIngredients()
+    const filteredIngredients = ingredients.filter((i) => i.id !== id)
+    await redis.set("ingredients", filteredIngredients)
   } catch (error) {
-    console.error("Database error:", error)
+    console.error("Upstash Redis error:", error)
     throw error
   }
 }
 
-// Recipe functions
-export async function getRecipes(): Promise<Recipe[]> {
-  if (!isConnected || !sql) {
-    return []
+export async function searchIngredients(searchTerm: string, category?: string): Promise<Ingredient[]> {
+  try {
+    const ingredients = await getIngredients()
+
+    return ingredients.filter((ingredient) => {
+      const matchesSearch =
+        !searchTerm ||
+        ingredient.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        ingredient.supplier.toLowerCase().includes(searchTerm.toLowerCase())
+
+      const matchesCategory = !category || category === "all" || ingredient.category === category
+
+      return matchesSearch && matchesCategory
+    })
+  } catch (error) {
+    console.error("Search error:", error)
+    return SAMPLE_INGREDIENTS
+  }
+}
+
+export async function seedSampleData(): Promise<void> {
+  if (!isConnected || !redis) {
+    console.log("Cannot seed data - Upstash Redis not connected")
+    return
   }
 
   try {
-    const result = await sql`
-      SELECT * FROM recipes 
-      ORDER BY updated_at DESC
-    `
-    return result as Recipe[]
+    await redis.set("ingredients", SAMPLE_INGREDIENTS)
+    console.log("Sample data seeded successfully")
   } catch (error) {
-    console.error("Database error:", error)
-    return []
+    console.error("Error seeding sample data:", error)
   }
+}
+
+// Recipe functions (placeholder implementations)
+export async function getRecipes(): Promise<Recipe[]> {
+  return []
 }
 
 export async function createRecipe(recipe: Omit<Recipe, "id" | "created_at" | "updated_at">): Promise<Recipe> {
-  if (!isConnected || !sql) {
-    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
-  }
-
-  try {
-    const result = await sql`
-      INSERT INTO recipes (name, animal_type, life_stage, status, version)
-      VALUES (${recipe.name}, ${recipe.animal_type}, ${recipe.life_stage}, ${recipe.status}, ${recipe.version})
-      RETURNING *
-    `
-    return result[0] as Recipe
-  } catch (error) {
-    console.error("Database error:", error)
-    throw error
-  }
+  throw new Error("Not implemented")
 }
 
 export async function getRecipeWithIngredients(
   recipeId: number,
 ): Promise<Recipe & { ingredients: RecipeIngredient[] }> {
-  if (!isConnected || !sql) {
-    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
-  }
-
-  try {
-    const recipeResult = await sql`
-      SELECT * FROM recipes WHERE id = ${recipeId}
-    `
-
-    const ingredientsResult = await sql`
-      SELECT ri.*, i.name, i.protein, i.fat, i.fiber, i.ash, i.moisture, i.energy, i.price
-      FROM recipe_ingredients ri
-      JOIN ingredients i ON ri.ingredient_id = i.id
-      WHERE ri.recipe_id = ${recipeId}
-      ORDER BY ri.percentage DESC
-    `
-
-    const recipe = recipeResult[0] as Recipe
-    const ingredients = ingredientsResult as (RecipeIngredient & {
-      name: string
-      protein: number
-      fat: number
-      fiber: number
-      ash: number
-      moisture: number
-      energy: number
-      price: number
-    })[]
-
-    return {
-      ...recipe,
-      ingredients: ingredients,
-    }
-  } catch (error) {
-    console.error("Database error:", error)
-    throw error
-  }
+  throw new Error("Not implemented")
 }
 
 export async function addIngredientToRecipe(
@@ -321,157 +315,19 @@ export async function addIngredientToRecipe(
   ingredientId: number,
   percentage: number,
 ): Promise<RecipeIngredient> {
-  if (!isConnected || !sql) {
-    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
-  }
-
-  try {
-    const result = await sql`
-      INSERT INTO recipe_ingredients (recipe_id, ingredient_id, percentage)
-      VALUES (${recipeId}, ${ingredientId}, ${percentage})
-      ON CONFLICT (recipe_id, ingredient_id) 
-      DO UPDATE SET percentage = ${percentage}, updated_at = CURRENT_TIMESTAMP
-      RETURNING *
-    `
-    return result[0] as RecipeIngredient
-  } catch (error) {
-    console.error("Database error:", error)
-    throw error
-  }
+  throw new Error("Not implemented")
 }
 
 export async function removeIngredientFromRecipe(recipeId: number, ingredientId: number): Promise<void> {
-  if (!isConnected || !sql) {
-    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
-  }
-
-  try {
-    await sql`
-      DELETE FROM recipe_ingredients 
-      WHERE recipe_id = ${recipeId} AND ingredient_id = ${ingredientId}
-    `
-  } catch (error) {
-    console.error("Database error:", error)
-    throw error
-  }
+  throw new Error("Not implemented")
 }
 
-// Declaration functions
 export async function createDeclaration(
   declaration: Omit<Declaration, "id" | "created_at" | "updated_at">,
 ): Promise<Declaration> {
-  if (!isConnected || !sql) {
-    throw new Error("Datenbank nicht verfügbar - bitte DATABASE_URL korrekt konfigurieren")
-  }
-
-  try {
-    const result = await sql`
-      INSERT INTO declarations (
-        recipe_id, product_name, manufacturer, address, batch_number, 
-        production_date, expiry_date, net_weight, feeding_instructions, storage_instructions
-      ) VALUES (
-        ${declaration.recipe_id}, ${declaration.product_name}, ${declaration.manufacturer}, 
-        ${declaration.address}, ${declaration.batch_number}, ${declaration.production_date}, 
-        ${declaration.expiry_date}, ${declaration.net_weight}, ${declaration.feeding_instructions}, 
-        ${declaration.storage_instructions}
-      )
-      RETURNING *
-    `
-    return result[0] as Declaration
-  } catch (error) {
-    console.error("Database error:", error)
-    throw error
-  }
+  throw new Error("Not implemented")
 }
 
 export async function getDeclarations(): Promise<Declaration[]> {
-  if (!isConnected || !sql) {
-    return []
-  }
-
-  try {
-    const result = await sql`
-      SELECT d.*, r.name as recipe_name 
-      FROM declarations d
-      JOIN recipes r ON d.recipe_id = r.id
-      ORDER BY d.created_at DESC
-    `
-    return result as (Declaration & { recipe_name: string })[]
-  } catch (error) {
-    console.error("Database error:", error)
-    return []
-  }
-}
-
-// Search functions
-export async function searchIngredients(searchTerm: string, category?: string): Promise<Ingredient[]> {
-  if (!isConnected || !sql) {
-    return SAMPLE_INGREDIENTS.filter(
-      (i) =>
-        i.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        i.supplier.toLowerCase().includes(searchTerm.toLowerCase()),
-    )
-  }
-
-  try {
-    let query = sql`
-      SELECT * FROM ingredients 
-      WHERE status = 'active' 
-      AND (name ILIKE ${`%${searchTerm}%`} OR supplier ILIKE ${`%${searchTerm}%`})
-      ORDER BY name ASC
-    `
-
-    if (category && category !== "all") {
-      query = sql`
-        SELECT * FROM ingredients 
-        WHERE status = 'active' 
-        AND category = ${category}
-        AND (name ILIKE ${`%${searchTerm}%`} OR supplier ILIKE ${`%${searchTerm}%`})
-        ORDER BY name ASC
-      `
-    }
-
-    const result = await query
-    return result as Ingredient[]
-  } catch (error) {
-    console.error("Database error:", error)
-    return SAMPLE_INGREDIENTS
-  }
-}
-
-// Database status check
-export function isDatabaseConnected(): boolean {
-  return isConnected && !!sql
-}
-
-export function getDatabaseStatus(): { available: boolean; message: string; isPreview: boolean } {
-  if (!DATABASE_URL) {
-    return {
-      available: false,
-      message: "DATABASE_URL Umgebungsvariable nicht gesetzt",
-      isPreview: true,
-    }
-  }
-
-  if (!isValidDatabaseUrl) {
-    return {
-      available: false,
-      message: "DATABASE_URL ist ungültig - erwartet postgresql://...",
-      isPreview: true,
-    }
-  }
-
-  if (!isConnected || !sql) {
-    return {
-      available: false,
-      message: "Datenbankverbindung konnte nicht initialisiert werden",
-      isPreview: false,
-    }
-  }
-
-  return {
-    available: true,
-    message: "Neon PostgreSQL Datenbank verbunden",
-    isPreview: false,
-  }
+  return []
 }

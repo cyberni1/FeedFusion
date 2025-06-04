@@ -2,406 +2,257 @@
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   Search,
+  Filter,
   Database,
   Calculator,
+  FileText,
+  Users,
+  Clock,
   Eye,
   Edit,
   Copy,
   Download,
-  Filter,
-  X,
-  FileText,
-  Euro,
-  Target,
-  Clock,
+  Tag,
 } from "lucide-react"
-import { searchIngredients, type Ingredient } from "@/lib/database"
 
 interface SearchResult {
   id: string
-  type: "ingredient" | "recipe"
-  name: string
-  category?: string
+  type: "ingredient" | "recipe" | "declaration" | "user"
+  title: string
   description: string
-  metadata: any
-  relevance: number
-}
-
-interface Recipe {
-  id: string
-  name: string
-  animalType: "dog" | "cat" | "horse" | "bird"
-  lifeStage: "puppy" | "adult" | "senior"
-  status: "active" | "draft" | "archived"
-  createdDate: string
+  category: string
   lastModified: string
-  version: string
-  nutrition: {
-    protein: number
-    fat: number
-    fiber: number
-    ash: number
-    energy: number
-  }
-  cost: number
-  ingredients: number
-  compliance: "compliant" | "warning" | "error"
   author: string
+  tags: string[]
+  relevance: number
 }
 
 export default function GlobalSearch() {
   const [searchTerm, setSearchTerm] = useState("")
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([])
-  const [loading, setLoading] = useState(false)
-  const [selectedFilters, setSelectedFilters] = useState<string[]>([])
+  const [selectedCategory, setSelectedCategory] = useState("all")
   const [sortBy, setSortBy] = useState("relevance")
-  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [results, setResults] = useState<SearchResult[]>([])
+  const [isSearching, setIsSearching] = useState(false)
 
-  // Demo-Rezepturen (in einer echten App würden diese aus der Datenbank kommen)
-  const [recipes] = useState<Recipe[]>([
+  // Beispieldaten für die Suche
+  const allData: SearchResult[] = [
     {
       id: "1",
-      name: "Premium Hundefutter Adult",
-      animalType: "dog",
-      lifeStage: "adult",
-      status: "active",
-      createdDate: "2024-01-15",
-      lastModified: "2024-01-20",
-      version: "1.2",
-      nutrition: { protein: 26.8, fat: 14.2, fiber: 3.1, ash: 7.8, energy: 3850 },
-      cost: 2.89,
-      ingredients: 7,
-      compliance: "compliant",
+      type: "ingredient",
+      title: "Hühnerfleischmehl",
+      description: "Hochwertiges Proteinmehl aus Hühnerfleisch, 65% Protein",
+      category: "Proteinquelle",
+      lastModified: "2024-01-15",
       author: "B.Ehmer",
+      tags: ["protein", "huhn", "fleischmehl"],
+      relevance: 95,
     },
     {
       id: "2",
-      name: "Senior Hundefutter Light",
-      animalType: "dog",
-      lifeStage: "senior",
-      status: "active",
-      createdDate: "2024-01-10",
-      lastModified: "2024-01-18",
-      version: "2.1",
-      nutrition: { protein: 22.5, fat: 8.5, fiber: 4.2, ash: 6.8, energy: 3200 },
-      cost: 2.45,
-      ingredients: 8,
-      compliance: "compliant",
+      type: "recipe",
+      title: "Premium Hundefutter Adult",
+      description: "Ausgewogene Rezeptur für erwachsene Hunde mit hohem Proteingehalt",
+      category: "Hundefutter",
+      lastModified: "2024-01-14",
       author: "B.Ehmer",
+      tags: ["hund", "adult", "premium"],
+      relevance: 90,
     },
     {
       id: "3",
-      name: "Welpenfutter Premium",
-      animalType: "dog",
-      lifeStage: "puppy",
-      status: "draft",
-      createdDate: "2024-01-22",
-      lastModified: "2024-01-22",
-      version: "0.8",
-      nutrition: { protein: 32.0, fat: 18.5, fiber: 2.8, ash: 8.2, energy: 4100 },
-      cost: 3.25,
-      ingredients: 9,
-      compliance: "warning",
+      type: "declaration",
+      title: "Deklaration Premium Adult",
+      description: "EU-konforme Deklaration für Premium Hundefutter Adult",
+      category: "Deklaration",
+      lastModified: "2024-01-13",
       author: "B.Ehmer",
+      tags: ["deklaration", "eu-konform", "adult"],
+      relevance: 85,
     },
     {
       id: "4",
-      name: "Katzenfutter Indoor",
-      animalType: "cat",
-      lifeStage: "adult",
-      status: "active",
-      createdDate: "2024-01-08",
-      lastModified: "2024-01-16",
-      version: "1.5",
-      nutrition: { protein: 35.2, fat: 12.8, fiber: 2.5, ash: 7.2, energy: 3900 },
-      cost: 3.15,
-      ingredients: 6,
-      compliance: "compliant",
+      type: "ingredient",
+      title: "Bio-Reis",
+      description: "Biologisch angebauter Reis als Kohlenhydratquelle",
+      category: "Kohlenhydratquelle",
+      lastModified: "2024-01-12",
       author: "B.Ehmer",
+      tags: ["bio", "reis", "kohlenhydrate"],
+      relevance: 80,
     },
-  ])
-
-  const availableFilters = [
-    { id: "ingredient", label: "Rohstoffe", icon: Database },
-    { id: "recipe", label: "Rezepturen", icon: Calculator },
-    { id: "active", label: "Aktiv", icon: Target },
-    { id: "draft", label: "Entwurf", icon: Edit },
-    { id: "dog", label: "Hund", icon: FileText },
-    { id: "cat", label: "Katze", icon: FileText },
-    { id: "adult", label: "Adult", icon: FileText },
-    { id: "puppy", label: "Welpe", icon: FileText },
+    {
+      id: "5",
+      type: "recipe",
+      title: "Senior Light Formula",
+      description: "Kalorienreduzierte Rezeptur für ältere Hunde",
+      category: "Hundefutter",
+      lastModified: "2024-01-11",
+      author: "B.Ehmer",
+      tags: ["senior", "light", "kalorienarm"],
+      relevance: 75,
+    },
+    {
+      id: "6",
+      type: "ingredient",
+      title: "Vitamin E Premix",
+      description: "Vitamin E Zusatzstoff für Futtermittel",
+      category: "Zusatzstoff",
+      lastModified: "2024-01-10",
+      author: "B.Ehmer",
+      tags: ["vitamin", "zusatzstoff", "premix"],
+      relevance: 70,
+    },
   ]
 
-  const performSearch = async (term: string) => {
-    if (!term.trim()) {
-      setSearchResults([])
-      return
-    }
-
-    setLoading(true)
-    try {
-      const results: SearchResult[] = []
-
-      // Suche in Rohstoffen
-      if (!selectedFilters.length || selectedFilters.includes("ingredient")) {
-        const ingredients = await searchIngredients(term)
-        ingredients.forEach((ingredient: Ingredient) => {
-          const relevance = calculateRelevance(term, ingredient.name, ingredient.supplier)
-          results.push({
-            id: `ingredient-${ingredient.id}`,
-            type: "ingredient",
-            name: ingredient.name,
-            category: ingredient.category,
-            description: `${ingredient.supplier} • ${ingredient.protein.toFixed(1)}% Protein • ${ingredient.price.toFixed(2)} €/kg`,
-            metadata: ingredient,
-            relevance,
-          })
-        })
-      }
-
-      // Suche in Rezepturen
-      if (!selectedFilters.length || selectedFilters.includes("recipe")) {
-        recipes
-          .filter((recipe) => {
-            const matchesSearch =
-              recipe.name.toLowerCase().includes(term.toLowerCase()) ||
-              recipe.author.toLowerCase().includes(term.toLowerCase())
-
-            const matchesFilters =
-              selectedFilters.length === 0 ||
-              selectedFilters.some(
-                (filter) =>
-                  filter === "recipe" ||
-                  filter === recipe.status ||
-                  filter === recipe.animalType ||
-                  filter === recipe.lifeStage,
-              )
-
-            return matchesSearch && matchesFilters
-          })
-          .forEach((recipe) => {
-            const relevance = calculateRelevance(term, recipe.name, recipe.author)
-            results.push({
-              id: `recipe-${recipe.id}`,
-              type: "recipe",
-              name: recipe.name,
-              category: getAnimalTypeLabel(recipe.animalType),
-              description: `${recipe.author} • v${recipe.version} • ${recipe.ingredients} Zutaten • ${recipe.cost.toFixed(2)} €/kg`,
-              metadata: recipe,
-              relevance,
-            })
-          })
-      }
-
-      // Sortiere Ergebnisse
-      const sortedResults = sortResults(results, sortBy)
-      setSearchResults(sortedResults)
-    } catch (error) {
-      console.error("Search error:", error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const calculateRelevance = (searchTerm: string, name: string, secondary = "") => {
-    const term = searchTerm.toLowerCase()
-    const nameMatch = name.toLowerCase().includes(term)
-    const secondaryMatch = secondary.toLowerCase().includes(term)
-    const exactMatch = name.toLowerCase() === term
-
-    if (exactMatch) return 100
-    if (nameMatch && name.toLowerCase().startsWith(term)) return 90
-    if (nameMatch) return 70
-    if (secondaryMatch) return 50
-    return 30
-  }
-
-  const sortResults = (results: SearchResult[], sortBy: string) => {
-    return [...results].sort((a, b) => {
-      switch (sortBy) {
-        case "relevance":
-          return b.relevance - a.relevance
-        case "name":
-          return a.name.localeCompare(b.name)
-        case "type":
-          return a.type.localeCompare(b.type)
-        case "recent":
-          if (a.type === "recipe" && b.type === "recipe") {
-            return new Date(b.metadata.lastModified).getTime() - new Date(a.metadata.lastModified).getTime()
-          }
-          return 0
-        default:
-          return 0
-      }
-    })
-  }
-
-  const getAnimalTypeLabel = (type: string) => {
-    switch (type) {
-      case "dog":
-        return "Hund"
-      case "cat":
-        return "Katze"
-      case "horse":
-        return "Pferd"
-      case "bird":
-        return "Vogel"
-      default:
-        return type
-    }
-  }
-
-  const getLifeStageLabel = (stage: string) => {
-    switch (stage) {
-      case "puppy":
-        return "Welpe"
-      case "adult":
-        return "Adult"
-      case "senior":
-        return "Senior"
-      default:
-        return stage
-    }
-  }
-
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case "active":
-        return "Aktiv"
-      case "draft":
-        return "Entwurf"
-      case "archived":
-        return "Archiviert"
-      default:
-        return status
-    }
-  }
-
-  const toggleFilter = (filterId: string) => {
-    setSelectedFilters((prev) => (prev.includes(filterId) ? prev.filter((f) => f !== filterId) : [...prev, filterId]))
-  }
-
-  const clearFilters = () => {
-    setSelectedFilters([])
-  }
-
-  const openItem = (result: SearchResult) => {
-    if (result.type === "ingredient") {
-      alert(`Öffne Rohstoff: ${result.name} (Demo-Funktion)`)
-    } else {
-      alert(`Öffne Rezeptur: ${result.name} (Demo-Funktion)`)
-    }
-  }
-
-  const editItem = (result: SearchResult) => {
-    if (result.type === "ingredient") {
-      alert(`Bearbeite Rohstoff: ${result.name} (Demo-Funktion)`)
-    } else {
-      alert(`Bearbeite Rezeptur: ${result.name} (Demo-Funktion)`)
-    }
-  }
-
-  const duplicateItem = (result: SearchResult) => {
-    alert(`Dupliziere ${result.type === "ingredient" ? "Rohstoff" : "Rezeptur"}: ${result.name} (Demo-Funktion)`)
-  }
-
-  const exportItem = (result: SearchResult) => {
-    alert(`Exportiere ${result.type === "ingredient" ? "Rohstoff" : "Rezeptur"}: ${result.name} (Demo-Funktion)`)
-  }
-
   useEffect(() => {
-    const delayedSearch = setTimeout(() => {
-      performSearch(searchTerm)
-    }, 300)
+    if (searchTerm.length > 0) {
+      performSearch()
+    } else {
+      setResults([])
+    }
+  }, [searchTerm, selectedCategory, sortBy])
 
-    return () => clearTimeout(delayedSearch)
-  }, [searchTerm, selectedFilters, sortBy])
+  const performSearch = () => {
+    setIsSearching(true)
+
+    setTimeout(() => {
+      const filteredResults = allData.filter((item) => {
+        const matchesSearch =
+          item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          item.tags.some((tag) => tag.toLowerCase().includes(searchTerm.toLowerCase()))
+
+        const matchesCategory = selectedCategory === "all" || item.type === selectedCategory
+
+        return matchesSearch && matchesCategory
+      })
+
+      // Sortierung
+      if (sortBy === "relevance") {
+        filteredResults.sort((a, b) => b.relevance - a.relevance)
+      } else if (sortBy === "date") {
+        filteredResults.sort((a, b) => new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime())
+      } else if (sortBy === "name") {
+        filteredResults.sort((a, b) => a.title.localeCompare(b.title))
+      }
+
+      setResults(filteredResults)
+      setIsSearching(false)
+    }, 300)
+  }
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case "ingredient":
+        return <Database className="h-4 w-4" />
+      case "recipe":
+        return <Calculator className="h-4 w-4" />
+      case "declaration":
+        return <FileText className="h-4 w-4" />
+      case "user":
+        return <Users className="h-4 w-4" />
+      default:
+        return <Search className="h-4 w-4" />
+    }
+  }
+
+  const getTypeBadgeColor = (type: string) => {
+    switch (type) {
+      case "ingredient":
+        return "bg-blue-100 text-blue-800"
+      case "recipe":
+        return "bg-green-100 text-green-800"
+      case "declaration":
+        return "bg-purple-100 text-purple-800"
+      case "user":
+        return "bg-orange-100 text-orange-800"
+      default:
+        return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const quickSearches = [
+    "Hühnerfleischmehl",
+    "Premium Hundefutter",
+    "Vitamin E",
+    "Bio-Reis",
+    "Senior Formula",
+    "Deklaration",
+  ]
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-3xl font-bold">Globale Suche</h2>
-          <p className="text-muted-foreground">Durchsuchen Sie alle Rohstoffe und Rezepturen</p>
-        </div>
-        <Button variant="outline" onClick={() => setShowAdvanced(!showAdvanced)}>
-          <Filter className="h-4 w-4 mr-2" />
-          {showAdvanced ? "Einfache Suche" : "Erweiterte Suche"}
-        </Button>
-      </div>
-
-      {/* Suchbereich */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Search className="h-5 w-5" />
-            Suche
+            Globale Suche
           </CardTitle>
+          <CardDescription>Durchsuchen Sie alle Rohstoffe, Rezepturen, Deklarationen und mehr</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Hauptsuchfeld */}
-          <div className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Suchen Sie nach Rohstoffen, Rezepturen, Autoren..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 text-lg h-12"
-            />
+        <CardContent className="space-y-6">
+          {/* Suchfeld */}
+          <div className="flex gap-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Suchen Sie nach Rohstoffen, Rezepturen, Deklarationen..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            <Button variant="outline">
+              <Filter className="h-4 w-4 mr-2" />
+              Filter
+            </Button>
           </div>
 
-          {/* Erweiterte Suchoptionen */}
-          {showAdvanced && (
-            <div className="space-y-4 border-t pt-4">
-              <div className="flex items-center justify-between">
-                <h4 className="font-medium">Filter</h4>
-                {selectedFilters.length > 0 && (
-                  <Button variant="ghost" size="sm" onClick={clearFilters}>
-                    <X className="h-4 w-4 mr-1" />
-                    Alle löschen
-                  </Button>
-                )}
-              </div>
+          {/* Filter und Sortierung */}
+          <div className="flex gap-4">
+            <div>
+              <label className="text-sm font-medium">Kategorie:</label>
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="ml-2 border rounded px-2 py-1 text-sm"
+              >
+                <option value="all">Alle</option>
+                <option value="ingredient">Rohstoffe</option>
+                <option value="recipe">Rezepturen</option>
+                <option value="declaration">Deklarationen</option>
+                <option value="user">Benutzer</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Sortieren:</label>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="ml-2 border rounded px-2 py-1 text-sm"
+              >
+                <option value="relevance">Relevanz</option>
+                <option value="date">Datum</option>
+                <option value="name">Name</option>
+              </select>
+            </div>
+          </div>
 
+          {/* Schnellsuche */}
+          {searchTerm.length === 0 && (
+            <div>
+              <h3 className="text-sm font-medium mb-2">Häufige Suchen:</h3>
               <div className="flex flex-wrap gap-2">
-                {availableFilters.map((filter) => {
-                  const Icon = filter.icon
-                  const isSelected = selectedFilters.includes(filter.id)
-                  return (
-                    <Button
-                      key={filter.id}
-                      variant={isSelected ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => toggleFilter(filter.id)}
-                      className="flex items-center gap-1"
-                    >
-                      <Icon className="h-3 w-3" />
-                      {filter.label}
-                      {isSelected && <X className="h-3 w-3 ml-1" />}
-                    </Button>
-                  )
-                })}
-              </div>
-
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">Sortieren nach:</span>
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-sm"
-                  >
-                    <option value="relevance">Relevanz</option>
-                    <option value="name">Name</option>
-                    <option value="type">Typ</option>
-                    <option value="recent">Zuletzt geändert</option>
-                  </select>
-                </div>
+                {quickSearches.map((term) => (
+                  <Button key={term} variant="outline" size="sm" onClick={() => setSearchTerm(term)}>
+                    {term}
+                  </Button>
+                ))}
               </div>
             </div>
           )}
@@ -409,175 +260,127 @@ export default function GlobalSearch() {
       </Card>
 
       {/* Suchergebnisse */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span>Suchergebnisse</span>
-            {searchResults.length > 0 && <Badge variant="secondary">{searchResults.length} Ergebnisse</Badge>}
-          </CardTitle>
-          {searchTerm && (
-            <CardDescription>
-              Ergebnisse für "{searchTerm}"{selectedFilters.length > 0 && ` mit ${selectedFilters.length} Filter(n)`}
-            </CardDescription>
-          )}
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="text-muted-foreground">Suche läuft...</div>
-            </div>
-          ) : searchResults.length === 0 ? (
-            <div className="text-center py-8">
-              {searchTerm ? (
-                <div>
-                  <Search className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-medium mb-2">Keine Ergebnisse gefunden</h3>
-                  <p className="text-muted-foreground">Versuchen Sie andere Suchbegriffe oder entfernen Sie Filter</p>
-                </div>
-              ) : (
-                <div>
-                  <Search className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-medium mb-2">Beginnen Sie mit der Suche</h3>
-                  <p className="text-muted-foreground">
-                    Geben Sie einen Suchbegriff ein, um Rohstoffe und Rezepturen zu finden
-                  </p>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {searchResults.map((result) => (
-                <div key={result.id} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        {result.type === "ingredient" ? (
-                          <Database className="h-4 w-4 text-blue-500" />
-                        ) : (
-                          <Calculator className="h-4 w-4 text-green-500" />
-                        )}
-                        <h4 className="font-medium">{result.name}</h4>
-                        <Badge variant="outline" className="text-xs">
-                          {result.type === "ingredient" ? "Rohstoff" : "Rezeptur"}
-                        </Badge>
-                        {result.category && (
-                          <Badge variant="secondary" className="text-xs">
-                            {result.category}
-                          </Badge>
-                        )}
-                      </div>
-
-                      <p className="text-sm text-muted-foreground mb-2">{result.description}</p>
-
-                      {/* Zusätzliche Metadaten */}
-                      <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                        {result.type === "recipe" && (
-                          <>
-                            <div className="flex items-center gap-1">
-                              <Target className="h-3 w-3" />
-                              {getLifeStageLabel(result.metadata.lifeStage)}
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <FileText className="h-3 w-3" />
-                              {getStatusLabel(result.metadata.status)}
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              {new Date(result.metadata.lastModified).toLocaleDateString("de-DE")}
-                            </div>
-                          </>
-                        )}
-                        {result.type === "ingredient" && (
-                          <>
-                            <div className="flex items-center gap-1">
-                              <Database className="h-3 w-3" />
-                              {result.metadata.type}
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <Euro className="h-3 w-3" />
-                              {result.metadata.price.toFixed(2)} €/kg
-                            </div>
-                          </>
-                        )}
-                        <div className="flex items-center gap-1">
-                          <span>Relevanz: {result.relevance}%</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Aktionen */}
-                    <div className="flex gap-1 ml-4">
-                      <Button variant="ghost" size="sm" onClick={() => openItem(result)} title="Anzeigen">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => editItem(result)} title="Bearbeiten">
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => duplicateItem(result)} title="Duplizieren">
-                        <Copy className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => exportItem(result)} title="Exportieren">
-                        <Download className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Schnellzugriff */}
-      {!searchTerm && (
+      {searchTerm.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Schnellzugriff</CardTitle>
-            <CardDescription>Häufig gesuchte Inhalte</CardDescription>
+            <CardTitle className="flex items-center justify-between">
+              <span>Suchergebnisse</span>
+              <Badge variant="outline">{isSearching ? "Suche..." : `${results.length} Ergebnisse`}</Badge>
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Button
-                variant="outline"
-                className="h-20 flex flex-col gap-2"
-                onClick={() => setSearchTerm("Hühnerfleischmehl")}
-              >
-                <Database className="h-6 w-6" />
-                Hühnerfleischmehl
-              </Button>
-              <Button
-                variant="outline"
-                className="h-20 flex flex-col gap-2"
-                onClick={() => setSearchTerm("Premium Hundefutter")}
-              >
-                <Calculator className="h-6 w-6" />
-                Premium Hundefutter
-              </Button>
-              <Button
-                variant="outline"
-                className="h-20 flex flex-col gap-2"
-                onClick={() => {
-                  setSelectedFilters(["active"])
-                  setSearchTerm("")
-                }}
-              >
-                <Target className="h-6 w-6" />
-                Aktive Rezepturen
-              </Button>
-              <Button
-                variant="outline"
-                className="h-20 flex flex-col gap-2"
-                onClick={() => {
-                  setSelectedFilters(["ingredient"])
-                  setSearchTerm("")
-                }}
-              >
-                <Database className="h-6 w-6" />
-                Alle Rohstoffe
-              </Button>
-            </div>
+            {isSearching ? (
+              <div className="text-center py-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto"></div>
+                <p className="mt-2 text-muted-foreground">Durchsuche Datenbank...</p>
+              </div>
+            ) : results.length > 0 ? (
+              <div className="space-y-4">
+                {results.map((result) => (
+                  <div key={result.id} className="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          {getTypeIcon(result.type)}
+                          <h3 className="font-medium">{result.title}</h3>
+                          <Badge className={getTypeBadgeColor(result.type)}>
+                            {result.type === "ingredient"
+                              ? "Rohstoff"
+                              : result.type === "recipe"
+                                ? "Rezeptur"
+                                : result.type === "declaration"
+                                  ? "Deklaration"
+                                  : "Benutzer"}
+                          </Badge>
+                          <Badge variant="outline">{result.category}</Badge>
+                        </div>
+                        <p className="text-muted-foreground mb-2">{result.description}</p>
+                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {result.lastModified}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3 w-3" />
+                            {result.author}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <Tag className="h-3 w-3" />
+                            {result.tags.map((tag, index) => (
+                              <span key={index} className="text-xs bg-gray-100 px-1 rounded">
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 ml-4">
+                        <Button variant="ghost" size="sm">
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm">
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm">
+                          <Copy className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm">
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <Search className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-lg font-medium mb-2">Keine Ergebnisse gefunden</h3>
+                <p className="text-muted-foreground">
+                  Versuchen Sie andere Suchbegriffe oder passen Sie die Filter an.
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
+      )}
+
+      {/* Suchstatistiken */}
+      {searchTerm.length > 0 && results.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-2xl font-bold text-blue-600">
+                {results.filter((r) => r.type === "ingredient").length}
+              </div>
+              <p className="text-sm text-muted-foreground">Rohstoffe</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-2xl font-bold text-green-600">
+                {results.filter((r) => r.type === "recipe").length}
+              </div>
+              <p className="text-sm text-muted-foreground">Rezepturen</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-2xl font-bold text-purple-600">
+                {results.filter((r) => r.type === "declaration").length}
+              </div>
+              <p className="text-sm text-muted-foreground">Deklarationen</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-2xl font-bold text-orange-600">
+                {Math.round(results.reduce((acc, r) => acc + r.relevance, 0) / results.length)}%
+              </div>
+              <p className="text-sm text-muted-foreground">Ø Relevanz</p>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   )
