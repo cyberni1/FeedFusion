@@ -42,9 +42,8 @@ export function TradingSimDashboard() {
         <SummaryCards state={state} />
         <FooterTicker state={state} />
 
-        <p className="px-1 pb-2 text-center font-mono text-[10px] leading-snug text-neutral-400">
-          Trading-Simulation mit fiktiven, zufällig generierten Daten zu Demo-/Lernzwecken. Kein echtes Geld, keine
-          Anlageberatung, keine Verbindung zu Polymarket, Börsen oder Wallets.
+        <p className="px-1 pb-1 text-center font-mono text-[8px] leading-snug text-neutral-300">
+          simulierte Daten
         </p>
       </div>
     </div>
